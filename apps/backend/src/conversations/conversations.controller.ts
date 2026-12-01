@@ -1,0 +1,52 @@
+import { Body, Controller, NotFoundException, Param, Post, Res } from '@nestjs/common';
+import { messageBodySchema, type CurrentUser, type MessageBody } from '@roamind/shared';
+import type { Response } from 'express';
+import { z } from 'zod';
+import { CurrentUserParam } from '../auth/current-user.decorator.js';
+import { ZodValidationPipe } from '../auth/zod-validation.pipe.js';
+import { CONVERSATION_NOT_FOUND_MESSAGE } from './conversations.constants.js';
+import { ConversationsService } from './conversations.service.js';
+import { requestSignal, writeEvents } from './conversations.sse.js';
+
+@Controller('conversations')
+export class ConversationsController {
+  constructor(private readonly conversations: ConversationsService) {}
+
+  @Post('/create')
+  async create(
+    @CurrentUserParam() user: CurrentUser,
+    @Body(new ZodValidationPipe(messageBodySchema)) body: MessageBody,
+    @Res() response: Response,
+  ): Promise<void> {
+    await writeEvents(
+      response,
+      this.conversations.create(user.id, body.content, requestSignal(response)),
+    );
+  }
+
+  @Post(':id/messages')
+  async send(
+    @CurrentUserParam() user: CurrentUser,
+    @Param('id') conversationId: string,
+    @Body(new ZodValidationPipe(messageBodySchema)) body: MessageBody,
+    @Res() response: Response,
+  ): Promise<void> {
+    await writeEvents(
+      response,
+      this.conversations.send(
+        user.id,
+        parseConversationId(conversationId),
+        body.content,
+        requestSignal(response),
+      ),
+    );
+  }
+}
+
+function parseConversationId(conversationId: string): string {
+  const result = z.uuid().safeParse(conversationId);
+  if (!result.success) {
+    throw new NotFoundException(CONVERSATION_NOT_FOUND_MESSAGE);
+  }
+  return result.data;
+}

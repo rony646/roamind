@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import type { Env } from '../config/env.js';
@@ -32,7 +32,7 @@ export class OpenUncensoredProvider implements LLMProvider {
   private readonly client: ChatClient;
   private readonly model: string;
 
-  constructor(config: ConfigService<Env, true>, client?: ChatClient) {
+  constructor(config: ConfigService<Env, true>, @Optional() client?: ChatClient) {
     const apiKey = config.get('OPEN_UNCENSORED_API_KEY', { infer: true });
     this.model = config.get('OPEN_UNCENSORED_MODEL', { infer: true });
     this.client =
