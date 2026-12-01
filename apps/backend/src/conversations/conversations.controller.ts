@@ -1,5 +1,22 @@
-import { Body, Controller, NotFoundException, Param, Post, Res } from '@nestjs/common';
-import { messageBodySchema, type CurrentUser, type MessageBody } from '@roamind/shared';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Res,
+} from '@nestjs/common';
+import {
+  messageBodySchema,
+  type ConversationDetail,
+  type ConversationListItem,
+  type CurrentUser,
+  type MessageBody,
+} from '@roamind/shared';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { CurrentUserParam } from '../auth/current-user.decorator.js';
@@ -11,6 +28,28 @@ import { requestSignal, writeEvents } from './conversations.sse.js';
 @Controller('conversations')
 export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}
+
+  @Get()
+  list(@CurrentUserParam() user: CurrentUser): Promise<ConversationListItem[]> {
+    return this.conversations.list(user.id);
+  }
+
+  @Get(':id')
+  open(
+    @CurrentUserParam() user: CurrentUser,
+    @Param('id') conversationId: string,
+  ): Promise<ConversationDetail> {
+    return this.conversations.open(user.id, parseConversationId(conversationId));
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @CurrentUserParam() user: CurrentUser,
+    @Param('id') conversationId: string,
+  ): Promise<void> {
+    return this.conversations.remove(user.id, parseConversationId(conversationId));
+  }
 
   @Post('/create')
   async create(

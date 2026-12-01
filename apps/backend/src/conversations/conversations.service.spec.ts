@@ -1,9 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { StreamEvent } from '@roamind/shared';
+import { desc, eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../config/env.js';
 import type { DatabaseService } from '../database/database.service.js';
+import { conversations } from '../database/schema/conversations.js';
 import type { LLMMessage, LLMProvider } from '../llm/llm-provider.js';
 import {
   ASSISTANT_FAILED_MESSAGE,
@@ -24,14 +26,49 @@ const SECOND_CHUNK = ' there';
 const EARLIER_CONTENT = 'Earlier question';
 const EARLIER_REPLY = 'Earlier answer';
 const PROVIDER_FAILURE = 'context length exceeded';
+const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
+const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
+const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-d021-4c5d6e7f8091';
 
 type StoredRow = Record<string, unknown>;
 
-function createService(options?: { owned?: boolean; history?: LLMMessage[]; fail?: boolean }) {
+type ConversationRow = {
+  id: string;
+  title: string | null;
+  model: string;
+  updatedAt: string;
+};
+
+type MessageRow = {
+  id: string;
+  role: string;
+  content: string;
+  model: string | null;
+  tokens: number | null;
+  createdAt: string;
+};
+
+function createService(options?: {
+  owned?: boolean;
+  history?: LLMMessage[];
+  fail?: boolean;
+  conversationRows?: ConversationRow[];
+  detailMessages?: MessageRow[];
+}) {
   const inserts: StoredRow[] = [];
   const updates: StoredRow[] = [];
   const owned = options?.owned ?? true;
   const history = options?.history ?? [];
+  const conversationRows = options?.conversationRows ?? [
+    {
+      id: CONVERSATION_ID,
+      title: null,
+      model: MODEL,
+      updatedAt: NEWER_UPDATED_AT,
+    },
+  ];
+  const detailMessages = options?.detailMessages ?? [];
+  let selected: StoredRow | undefined;
 
   const returning = vi.fn(() => {
     const last = inserts[inserts.length - 1];
@@ -48,17 +85,38 @@ function createService(options?: { owned?: boolean; history?: LLMMessage[]; fail
     return { returning };
   });
   const insert = vi.fn(() => ({ values }));
-  const where = vi.fn(() => ({
-    limit: () => Promise.resolve(owned ? [{ id: CONVERSATION_ID }] : []),
-    orderBy: () => Promise.resolve(history),
-  }));
-  const select = vi.fn(() => ({ from: () => ({ where }) }));
+  const limit = vi.fn(() => {
+    if (!owned) {
+      return Promise.resolve([]);
+    }
+    if (selected && 'title' in selected) {
+      return Promise.resolve(conversationRows.slice(0, 1));
+    }
+    return Promise.resolve([{ id: CONVERSATION_ID }]);
+  });
+  const orderBy = vi.fn(() => {
+    if (selected && 'title' in selected) {
+      return Promise.resolve(conversationRows);
+    }
+    if (selected && 'tokens' in selected) {
+      return Promise.resolve(detailMessages);
+    }
+    return Promise.resolve(history);
+  });
+  const where = vi.fn(() => ({ limit, orderBy }));
+  const select = vi.fn((fields?: StoredRow) => {
+    selected = fields;
+    return { from: () => ({ where }) };
+  });
   const updateWhere = vi.fn(() => Promise.resolve(undefined));
   const set = vi.fn((row: StoredRow) => {
     updates.push(row);
     return { where: updateWhere };
   });
   const update = vi.fn(() => ({ set }));
+  const deleteReturning = vi.fn(() => Promise.resolve(owned ? [{ id: CONVERSATION_ID }] : []));
+  const deleteWhere = vi.fn(() => ({ returning: deleteReturning }));
+  const remove = vi.fn(() => ({ where: deleteWhere }));
   const stream = vi.fn(async function* () {
     if (options?.fail) {
       throw new Error(PROVIDER_FAILURE);
@@ -68,12 +126,12 @@ function createService(options?: { owned?: boolean; history?: LLMMessage[]; fail
   });
 
   const service = new ConversationsService(
-    { client: { insert, select, update } } as unknown as DatabaseService,
+    { client: { insert, select, update, delete: remove } } as unknown as DatabaseService,
     { get: () => MODEL } as unknown as ConfigService<Env, true>,
     { stream } as unknown as LLMProvider,
   );
 
-  return { service, inserts, updates, stream };
+  return { service, inserts, updates, stream, where, orderBy, remove };
 }
 
 async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
@@ -168,5 +226,84 @@ describe('ConversationsService', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(stream).not.toHaveBeenCalled();
     expect(inserts).toHaveLength(0);
+  });
+
+  it('lists only the signed-in user conversations, newest first', async () => {
+    const newer = {
+      id: CONVERSATION_ID,
+      title: null,
+      model: MODEL,
+      updatedAt: NEWER_UPDATED_AT,
+    };
+    const older = {
+      id: OLDER_CONVERSATION_ID,
+      title: null,
+      model: MODEL,
+      updatedAt: OLDER_UPDATED_AT,
+    };
+    const { service, where, orderBy } = createService({ conversationRows: [newer, older] });
+
+    await expect(service.list(USER_ID)).resolves.toEqual([newer, older]);
+    expect(where).toHaveBeenCalledWith(eq(conversations.userId, USER_ID));
+    expect(orderBy).toHaveBeenCalledWith(desc(conversations.updatedAt));
+  });
+
+  it('opens a conversation with its messages in creation order', async () => {
+    const conversation = {
+      id: CONVERSATION_ID,
+      title: null,
+      model: MODEL,
+      updatedAt: NEWER_UPDATED_AT,
+    };
+    const storedMessages = [
+      {
+        id: USER_MESSAGE_ID,
+        role: MESSAGE_ROLE_USER,
+        content: EARLIER_CONTENT,
+        model: null,
+        tokens: null,
+        createdAt: OLDER_UPDATED_AT,
+      },
+      {
+        id: ASSISTANT_MESSAGE_ID,
+        role: MESSAGE_ROLE_ASSISTANT,
+        content: EARLIER_REPLY,
+        model: MODEL,
+        tokens: null,
+        createdAt: NEWER_UPDATED_AT,
+      },
+    ];
+    const { service } = createService({
+      conversationRows: [conversation],
+      detailMessages: storedMessages,
+    });
+
+    await expect(service.open(USER_ID, CONVERSATION_ID)).resolves.toEqual({
+      ...conversation,
+      messages: storedMessages,
+    });
+  });
+
+  it('returns 404 when opening another user conversation', async () => {
+    const { service } = createService({ owned: false });
+
+    await expect(service.open(OTHER_USER_ID, CONVERSATION_ID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('deletes an owned conversation', async () => {
+    const { service, remove } = createService();
+
+    await expect(service.remove(USER_ID, CONVERSATION_ID)).resolves.toBeUndefined();
+    expect(remove).toHaveBeenCalledWith(conversations);
+  });
+
+  it('returns 404 when deleting another user conversation', async () => {
+    const { service } = createService({ owned: false });
+
+    await expect(service.remove(OTHER_USER_ID, CONVERSATION_ID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });
