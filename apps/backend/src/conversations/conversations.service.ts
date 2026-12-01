@@ -1,7 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { StreamEvent } from '@roamind/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import type {
+  ConversationDetail,
+  ConversationListItem,
+  Message,
+  StreamEvent,
+} from '@roamind/shared';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import type { Env } from '../config/env.js';
 import { DatabaseService } from '../database/database.service.js';
 import { conversations } from '../database/schema/conversations.js';
@@ -18,9 +23,41 @@ import {
   UNEXPECTED_MESSAGE_ROLE_MESSAGE,
 } from './conversations.constants.js';
 
+const conversationColumns = {
+  id: conversations.id,
+  title: conversations.title,
+  model: conversations.model,
+  updatedAt: conversations.updatedAt,
+};
+
+const messageColumns = {
+  id: messages.id,
+  role: messages.role,
+  content: messages.content,
+  model: messages.model,
+  tokens: messages.tokens,
+  createdAt: messages.createdAt,
+};
+
 type StoredMessage = {
   role: string;
   content: string;
+};
+
+type ConversationRow = {
+  id: string;
+  title: string | null;
+  model: string;
+  updatedAt: Date | string;
+};
+
+type MessageRow = {
+  id: string;
+  role: string;
+  content: string;
+  model: string | null;
+  tokens: number | null;
+  createdAt: Date | string;
 };
 
 @Injectable()
@@ -30,6 +67,37 @@ export class ConversationsService {
     private readonly config: ConfigService<Env, true>,
     @Inject(LLM_PROVIDER) private readonly llm: LLMProvider,
   ) {}
+
+  async list(userId: string): Promise<ConversationListItem[]> {
+    const rows = await this.database.client
+      .select(conversationColumns)
+      .from(conversations)
+      .where(eq(conversations.userId, userId))
+      .orderBy(desc(conversations.updatedAt));
+
+    return rows.map(toListItem);
+  }
+
+  async open(userId: string, conversationId: string): Promise<ConversationDetail> {
+    const conversation = await this.findOwnedConversation(userId, conversationId);
+    const storedMessages = await this.listStoredMessages(conversationId);
+
+    return {
+      ...toListItem(conversation),
+      messages: storedMessages,
+    };
+  }
+
+  async remove(userId: string, conversationId: string): Promise<void> {
+    const [deleted] = await this.database.client
+      .delete(conversations)
+      .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+      .returning({ id: conversations.id });
+
+    if (!deleted) {
+      throw new NotFoundException(CONVERSATION_NOT_FOUND_MESSAGE);
+    }
+  }
 
   async *create(userId: string, content: string, signal: AbortSignal): AsyncIterable<StreamEvent> {
     const model = this.model();
@@ -59,9 +127,12 @@ export class ConversationsService {
     return this.config.get('OPEN_UNCENSORED_MODEL', { infer: true });
   }
 
-  private async findOwnedConversation(userId: string, conversationId: string): Promise<void> {
+  private async findOwnedConversation(
+    userId: string,
+    conversationId: string,
+  ): Promise<ConversationRow> {
     const [conversation] = await this.database.client
-      .select({ id: conversations.id })
+      .select(conversationColumns)
       .from(conversations)
       .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
       .limit(1);
@@ -69,6 +140,8 @@ export class ConversationsService {
     if (!conversation) {
       throw new NotFoundException(CONVERSATION_NOT_FOUND_MESSAGE);
     }
+
+    return conversation;
   }
 
   private async insertConversation(userId: string, model: string): Promise<{ id: string }> {
@@ -122,6 +195,16 @@ export class ConversationsService {
     return rows.map((row) => toLlmMessage(row));
   }
 
+  private async listStoredMessages(conversationId: string): Promise<Message[]> {
+    const rows = await this.database.client
+      .select(messageColumns)
+      .from(messages)
+      .where(eq(messages.conversationId, conversationId))
+      .orderBy(asc(messages.createdAt));
+
+    return rows.map((row) => toMessage(row));
+  }
+
   private async touchConversation(conversationId: string): Promise<void> {
     await this.database.client
       .update(conversations)
@@ -164,14 +247,42 @@ export class ConversationsService {
   }
 }
 
+function toListItem(row: ConversationRow): ConversationListItem {
+  return {
+    id: row.id,
+    title: row.title,
+    model: row.model,
+    updatedAt: toTimestamp(row.updatedAt),
+  };
+}
+
+function toMessage(row: MessageRow): Message {
+  return {
+    id: row.id,
+    role: toMessageRole(row.role),
+    content: row.content,
+    model: row.model,
+    tokens: row.tokens,
+    createdAt: toTimestamp(row.createdAt),
+  };
+}
+
 function toLlmMessage(row: StoredMessage): LLMMessage {
+  return { role: toMessageRole(row.role), content: row.content };
+}
+
+function toMessageRole(role: string): LLMMessage['role'] {
   if (
-    row.role !== MESSAGE_ROLE_USER &&
-    row.role !== MESSAGE_ROLE_ASSISTANT &&
-    row.role !== MESSAGE_ROLE_SYSTEM
+    role !== MESSAGE_ROLE_USER &&
+    role !== MESSAGE_ROLE_ASSISTANT &&
+    role !== MESSAGE_ROLE_SYSTEM
   ) {
     throw new Error(UNEXPECTED_MESSAGE_ROLE_MESSAGE);
   }
 
-  return { role: row.role, content: row.content };
+  return role;
+}
+
+function toTimestamp(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : value;
 }
