@@ -5,17 +5,21 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
+    "prestart": "pnpm --filter @roamind/shared build && pnpm --filter @roamind/api-client build",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "lint": "eslint .",
+    "pretypecheck": "pnpm --filter @roamind/shared build && pnpm --filter @roamind/api-client build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@roamind/api-client": "workspace:*",
     "expo": "~58.1.1",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.34",
+    "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.15",
     "react": "19.3.1",
     "react-native": "0.88.1",
