@@ -31,9 +31,11 @@ export type TokenStore = {
   clear(): Promise<void>;
 };
 
+export type ClientFetch = (input: string, init?: RequestInit) => Promise<Response>;
+
 export type ClientOptions = {
   baseUrl: string;
-  fetch: typeof fetch;
+  fetch: ClientFetch;
   tokenStore: TokenStore;
 };
 
