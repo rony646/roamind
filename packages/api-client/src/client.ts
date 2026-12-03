@@ -1,18 +1,28 @@
 import {
   authTokensSchema,
+  conversationDetailSchema,
+  conversationListItemSchema,
   loginBodySchema,
   messageBodySchema,
   refreshTokenBodySchema,
   type AuthTokens,
+  type ConversationDetail,
+  type ConversationListItem,
   type LoginBody,
   type StreamEvent,
 } from '@roamind/shared';
 import {
   BEARER_SCHEME,
+  CONVERSATIONS_PATH,
+  conversationPath,
   CREATE_CONVERSATION_PATH,
   EMPTY_STREAM_MESSAGE,
+  HTTP_DELETE,
+  HTTP_GET,
+  HTTP_NO_CONTENT,
   HTTP_POST,
   HTTP_UNAUTHORIZED,
+  INVALID_CONVERSATION_LIST_MESSAGE,
   JSON_MEDIA_TYPE,
   LOGIN_PATH,
   messagesPath,
@@ -43,6 +53,9 @@ export type ApiClient = {
   login(body: LoginBody): Promise<AuthTokens>;
   createConversation(content: string): AsyncIterable<StreamEvent>;
   sendMessage(conversationId: string, content: string): AsyncIterable<StreamEvent>;
+  listConversations(): Promise<ConversationListItem[]>;
+  getConversation(conversationId: string): Promise<ConversationDetail>;
+  deleteConversation(conversationId: string): Promise<void>;
 };
 
 export function createClient(options: ClientOptions): ApiClient {
@@ -53,6 +66,9 @@ export function createClient(options: ClientOptions): ApiClient {
     login,
     createConversation,
     sendMessage,
+    listConversations,
+    getConversation,
+    deleteConversation,
   };
 
   async function login(body: LoginBody): Promise<AuthTokens> {
@@ -82,8 +98,44 @@ export function createClient(options: ClientOptions): ApiClient {
     yield* postStream(messagesPath(conversationId), messageBodySchema.parse({ content }));
   }
 
+  async function listConversations(): Promise<ConversationListItem[]> {
+    const response = await request(CONVERSATIONS_PATH, HTTP_GET, null, JSON_MEDIA_TYPE, true);
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    return parseConversationList(await response.json());
+  }
+
+  async function getConversation(conversationId: string): Promise<ConversationDetail> {
+    const response = await request(
+      conversationPath(conversationId),
+      HTTP_GET,
+      null,
+      JSON_MEDIA_TYPE,
+      true,
+    );
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    return conversationDetailSchema.parse(await response.json());
+  }
+
+  async function deleteConversation(conversationId: string): Promise<void> {
+    const response = await request(
+      conversationPath(conversationId),
+      HTTP_DELETE,
+      null,
+      JSON_MEDIA_TYPE,
+      true,
+    );
+    if (response.status === HTTP_NO_CONTENT) {
+      return;
+    }
+    throw await readApiError(response);
+  }
+
   async function* postStream(path: string, body: { content: string }): AsyncGenerator<StreamEvent> {
-    const response = await post(path, body, SSE_MEDIA_TYPE, true);
+    const response = await request(path, HTTP_POST, body, SSE_MEDIA_TYPE, true);
     if (!response.ok) {
       throw await readApiError(response);
     }
@@ -93,17 +145,18 @@ export function createClient(options: ClientOptions): ApiClient {
     yield* readServerSentEvents(response.body);
   }
 
-  async function post(
+  async function request(
     path: string,
+    method: string,
     body: unknown,
     accept: string,
     retry: boolean,
   ): Promise<Response> {
     const accessToken = await options.tokenStore.getAccessToken();
     const response = await options.fetch(url(path), {
-      method: HTTP_POST,
-      headers: requestHeaders(accept, accessToken),
-      body: JSON.stringify(body),
+      method,
+      headers: requestHeaders(accept, accessToken, body !== null),
+      body: body === null ? undefined : JSON.stringify(body),
     });
 
     if (response.status !== HTTP_UNAUTHORIZED || !retry) {
@@ -112,7 +165,7 @@ export function createClient(options: ClientOptions): ApiClient {
 
     await response.body?.cancel();
     await refreshTokens();
-    return post(path, body, accept, false);
+    return request(path, method, body, accept, false);
   }
 
   async function refreshTokens(): Promise<void> {
@@ -151,15 +204,28 @@ export function createClient(options: ClientOptions): ApiClient {
   }
 }
 
-function requestHeaders(accept: string, accessToken: string | null): Record<string, string> {
+function requestHeaders(
+  accept: string,
+  accessToken: string | null,
+  jsonBody = true,
+): Record<string, string> {
   const headers: Record<string, string> = {
     Accept: accept,
-    'Content-Type': JSON_MEDIA_TYPE,
   };
+  if (jsonBody) {
+    headers['Content-Type'] = JSON_MEDIA_TYPE;
+  }
   if (accessToken) {
     headers.Authorization = `${BEARER_SCHEME} ${accessToken}`;
   }
   return headers;
+}
+
+function parseConversationList(body: unknown): ConversationListItem[] {
+  if (!Array.isArray(body)) {
+    throw new Error(INVALID_CONVERSATION_LIST_MESSAGE);
+  }
+  return body.map((item) => conversationListItemSchema.parse(item));
 }
 
 async function readApiError(response: Response): Promise<ApiError> {

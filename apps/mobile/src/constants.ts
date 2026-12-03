@@ -9,6 +9,15 @@ export const LOGGING_IN_LABEL = 'Logging in';
 export const MESSAGE_LABEL = 'Message';
 export const SEND_LABEL = 'Send';
 export const SENDING_LABEL = 'Sending';
+export const NEW_CHAT_LABEL = 'New chat';
+export const BACK_LABEL = 'Back';
+export const DELETE_LABEL = 'Delete';
+export const CANCEL_LABEL = 'Cancel';
+export const DELETE_CONVERSATION_TITLE = 'Delete conversation';
+export const DELETE_CONVERSATION_MESSAGE = 'This removes the conversation and its messages.';
+export const PENDING_USER_MESSAGE_ID = 'pending-user';
+export const USER_ROLE = 'user';
+export const ASSISTANT_ROLE = 'assistant';
 export const MISSING_API_URL_MESSAGE = 'Set EXPO_PUBLIC_API_URL and restart Expo.';
 export const UNKNOWN_ERROR_MESSAGE = 'Something went wrong.';
 

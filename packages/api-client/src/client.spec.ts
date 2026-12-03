@@ -15,6 +15,13 @@ const NEXT_REFRESH_TOKEN = 'next-refresh-token';
 const CONVERSATION_ID = '8b2d8e1c-3f40-4152-ad9e-1f2a3b4c5d6e';
 const MESSAGE_ID = '9c3e9f2d-4051-4263-be0f-2a3b4c5d6e7f';
 const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const HTTP_NO_CONTENT = 204;
+const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
+const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
+const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-a021-4c5d6e7f8091';
+const NOT_FOUND_MESSAGE = 'Conversation not found';
+const MODEL = 'deepseek-v4.1-flash-1017-uncensored';
 const TOKEN_PREFIX = 'data: {"type":"token","con';
 const TOKEN_SUFFIX = 'tent":"Hi"}\n\n';
 const DONE_FRAME = `data: {"type":"done","conversationId":"${CONVERSATION_ID}","messageId":"${MESSAGE_ID}"}\n\n`;
@@ -187,5 +194,65 @@ describe('createClient', () => {
       { type: 'token', content: 'Hi' },
       { type: 'done', conversationId: CONVERSATION_ID, messageId: MESSAGE_ID },
     ]);
+  });
+
+  it('returns conversations newest first', async () => {
+    const newer = {
+      id: CONVERSATION_ID,
+      title: null,
+      model: MODEL,
+      updatedAt: NEWER_UPDATED_AT,
+    };
+    const older = {
+      id: OLDER_CONVERSATION_ID,
+      title: 'Older',
+      model: MODEL,
+      updatedAt: OLDER_UPDATED_AT,
+    };
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch, requests } = createFetch(() => jsonResponse([newer, older]));
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(client.listConversations()).resolves.toEqual([newer, older]);
+    expect(requests).toEqual([
+      {
+        url: `${BASE_URL}/conversations`,
+        authorization: `Bearer ${ACCESS_TOKEN}`,
+        body: null,
+      },
+    ]);
+  });
+
+  it('returns 404 when opening a missing conversation', async () => {
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch } = createFetch(() =>
+      jsonResponse({ message: NOT_FOUND_MESSAGE }, HTTP_NOT_FOUND),
+    );
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(client.getConversation(CONVERSATION_ID)).rejects.toMatchObject({
+      status: HTTP_NOT_FOUND,
+      message: NOT_FOUND_MESSAGE,
+    });
+  });
+
+  it('returns 404 when deleting a missing conversation', async () => {
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch } = createFetch(() =>
+      jsonResponse({ message: NOT_FOUND_MESSAGE }, HTTP_NOT_FOUND),
+    );
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(client.deleteConversation(CONVERSATION_ID)).rejects.toMatchObject({
+      status: HTTP_NOT_FOUND,
+    });
+  });
+
+  it('deletes a conversation with an empty response', async () => {
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch } = createFetch(() => new Response(null, { status: HTTP_NO_CONTENT }));
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(client.deleteConversation(CONVERSATION_ID)).resolves.toBeUndefined();
   });
 });
