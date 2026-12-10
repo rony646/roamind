@@ -1,0 +1,65 @@
+# Roamind
+
+Dark chat for long reading. One vivid accent. Everything else stays quiet.
+
+The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A Stitch print that disagrees loses.
+
+## Color
+
+| Token      | Value     | Use                                                |
+| ---------- | --------- | -------------------------------------------------- |
+| background | `#0C0D0F` | Screen                                             |
+| surface    | `#16171A` | Assistant bubble, bars, fields                     |
+| text       | `#F4F4F2` | Primary text                                       |
+| muted      | `#9B9B96` | Secondary text, placeholders                       |
+| line       | `#2A2B30` | Hairline dividers                                  |
+| accent     | `#FF4D00` | Send, the active list row, the streaming indicator |
+
+The accent appears only in those three places. User bubbles, body text, borders, and icons do not use it.
+
+Not pure black. Not a second highlight color.
+
+## Type
+
+The system font. No custom font.
+
+| Token | Size |
+| ----- | ---- |
+| title | 22   |
+| body  | 16   |
+| meta  | 13   |
+
+Body line height is loose enough for a long reply. Meta is for time, title, and secondary labels.
+
+## Space
+
+Base unit is 4. Screen padding is 16. Gap between messages is 12. Bubbles use 12 inside.
+
+## Motion
+
+One duration: 240ms. Ease-out. No bounce, no spring.
+
+Use it for the streaming indicator and for showing or hiding Stop. Nothing else moves.
+
+## Shape
+
+Radius 12 on bubbles, fields, and buttons. Code blocks use 8.
+
+## Components
+
+- **Button.** Accent fill only for the primary action (Send, Stop, Log in, Save). Other actions are quiet, on `surface`.
+- **TextInput.** `surface` fill, `line` border, `muted` placeholder.
+- **MessageBubble.** User: `surface` is wrong here; the user bubble is `line` on `background`, text in `text`. Assistant: no bubble fill, text on `background`.
+- **ConversationListItem.** Full width. The open one shows a 3px accent bar on the left. No accent anywhere else on the row.
+- **CodeBlock.** `surface` fill, mono, a small copy control in `muted`.
+- **StreamingIndicator.** Accent. The only looping motion.
+
+## Screens
+
+Chat, list, empty chat, login, settings. One column, iPhone width. No hover, no cursor, no breakpoints.
+
+Stitch PNGs live in `design/screens`. HTML is exported only for the chat and the list, and nothing in the app imports it.
+
+## Copy
+
+Portuguese. Send is "Enviar", Stop is "Parar", the field label is "Mensagem".
