@@ -25,3 +25,7 @@ export const SCREEN_PADDING = 16;
 export const FIELD_GAP = 12;
 export const FIELD_BORDER_COLOR = '#cccccc';
 export const ERROR_COLOR = '#b00020';
+
+export const COPY_LABEL = 'Copiar';
+export const COPIED_LABEL = 'Copiado';
+export const COPY_FEEDBACK_MS = 2000;
