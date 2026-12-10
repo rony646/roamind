@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module';
+import { MOTION_DURATION_MS, MOTION_EASE_OUT } from './src/theme/motion.js';
 
 const require = createRequire(import.meta.url);
 
-const MOTION_DURATION_MS = 240;
-const MOTION_EASE_OUT = 'cubic-bezier(0, 0, 0.2, 1)';
+const { x1, y1, x2, y2 } = MOTION_EASE_OUT;
 
 /** @type {import('tailwindcss').Config} */
 const config = {
@@ -19,11 +19,16 @@ const config = {
         line: '#2A2B30',
         accent: '#FF4D00',
       },
+      fontSize: {
+        title: '22px',
+        body: ['16px', '26px'],
+        meta: '13px',
+      },
       transitionDuration: {
         theme: `${MOTION_DURATION_MS}ms`,
       },
       transitionTimingFunction: {
-        theme: MOTION_EASE_OUT,
+        theme: `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`,
       },
     },
   },
