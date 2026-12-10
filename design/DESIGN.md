@@ -17,6 +17,8 @@ The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A 
 
 The accent appears only in those three places. User bubbles, body text, borders, and icons do not use it.
 
+The Stitch HTML uses background `#121316` and a green accent (`#486e5e` on the streaming indicator and stop control). These tokens stay `#0C0D0F` and `#FF4D00`.
+
 Not pure black. Not a second highlight color.
 
 ## Type
