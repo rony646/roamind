@@ -226,14 +226,13 @@ export class ConversationsService {
         yield { type: 'token', content: chunk };
       }
     } catch {
-      if (signal.aborted) {
+      if (!signal.aborted) {
+        yield { type: 'error', message: ASSISTANT_FAILED_MESSAGE };
         return;
       }
-      yield { type: 'error', message: ASSISTANT_FAILED_MESSAGE };
-      return;
     }
 
-    if (signal.aborted) {
+    if (signal.aborted && parts.length === 0) {
       return;
     }
 

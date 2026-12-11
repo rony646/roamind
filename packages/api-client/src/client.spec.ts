@@ -57,11 +57,15 @@ function createStore(initial: StoredTokens = null): TokenStore & { tokens: Store
   };
 }
 
-function createFetch(handler: (request: RecordedRequest) => Response | Promise<Response>): {
+function createFetch(
+  handler: (request: RecordedRequest, signal: AbortSignal | null) => Response | Promise<Response>,
+): {
   fetch: typeof fetch;
   requests: RecordedRequest[];
+  signals: (AbortSignal | null)[];
 } {
   const requests: RecordedRequest[] = [];
+  const signals: (AbortSignal | null)[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     const rawBody = init?.body;
@@ -70,10 +74,12 @@ function createFetch(handler: (request: RecordedRequest) => Response | Promise<R
       authorization: headers.get('authorization'),
       body: typeof rawBody === 'string' ? (JSON.parse(rawBody) as unknown) : null,
     };
+    const signal = init?.signal ?? null;
     requests.push(request);
-    return handler(request);
+    signals.push(signal);
+    return handler(request, signal);
   };
-  return { fetch: fetchImpl, requests };
+  return { fetch: fetchImpl, requests, signals };
 }
 
 function jsonResponse(body: unknown, status = HTTP_OK): Response {
@@ -96,6 +102,25 @@ function streamResponse(chunks: string[]): Response {
   return new Response(stream, {
     status: HTTP_OK,
     headers: { 'Content-Type': SSE_MEDIA_TYPE },
+  });
+}
+
+function openStreamResponse(firstChunk: string, signal: AbortSignal | null): Response {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(firstChunk));
+      signal?.addEventListener('abort', () => controller.error(signal.reason));
+    },
+  });
+  return new Response(stream, {
+    status: HTTP_OK,
+    headers: { 'Content-Type': SSE_MEDIA_TYPE },
+  });
+}
+
+function rejectWhenAborted(signal: AbortSignal | null): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason));
   });
 }
 
@@ -254,5 +279,43 @@ describe('createClient', () => {
     const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
 
     await expect(client.deleteConversation(CONVERSATION_ID)).resolves.toBeUndefined();
+  });
+
+  it('aborts the request and ends quietly when stopped mid-stream', async () => {
+    const controller = new AbortController();
+    const { fetch, signals } = createFetch((_request, signal) =>
+      openStreamResponse(`${TOKEN_PREFIX}${TOKEN_SUFFIX}`, signal),
+    );
+    const client = createClient({
+      baseUrl: BASE_URL,
+      fetch,
+      tokenStore: createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN }),
+    });
+
+    const events: StreamEvent[] = [];
+    for await (const event of client.createConversation(CONTENT, controller.signal)) {
+      events.push(event);
+      controller.abort();
+    }
+
+    expect(events).toEqual([{ type: 'token', content: 'Hi' }]);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it('ends quietly when stopped before the response arrives', async () => {
+    const controller = new AbortController();
+    const { fetch, signals } = createFetch((_request, signal) => rejectWhenAborted(signal));
+    const client = createClient({
+      baseUrl: BASE_URL,
+      fetch,
+      tokenStore: createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN }),
+    });
+
+    const pending = collect(client.sendMessage(CONVERSATION_ID, CONTENT, controller.signal));
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(pending).resolves.toEqual([]);
+    expect(signals[0]?.aborted).toBe(true);
   });
 });
