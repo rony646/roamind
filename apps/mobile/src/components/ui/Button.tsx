@@ -23,7 +23,7 @@ export function Button({ label, onPress, variant = 'quiet', disabled = false, ic
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-80 disabled:opacity-50 ${variantClassNames[variant]}`}
+      className={`flex-row items-center justify-center gap-2 rounded-xl px-3 py-2 active:opacity-80 disabled:opacity-50 ${variantClassNames[variant]}`}
     >
       {icon ? <Icon name={icon} className="text-text" /> : null}
       <Text className="text-body font-semibold text-text">{label}</Text>

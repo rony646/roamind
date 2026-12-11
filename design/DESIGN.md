@@ -28,11 +28,12 @@ The system font. No custom font.
 
 | Token | Size |
 | ----- | ---- |
-| title | 22   |
+| title | 25   |
 | body  | 16   |
 | meta  | 13   |
+| field | 16   |
 
-Body line height is loose enough for a long reply. Meta is for time, title, and secondary labels.
+Body line height is loose enough for a long reply. Meta is for time, title, and secondary labels. Field is body size with no line height, for one-line inputs: iOS pushes the text down in a one-line input that has a line height.
 
 ## Space
 

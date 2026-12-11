@@ -21,8 +21,9 @@ const config = {
         danger: '#93000A',
       },
       fontSize: {
-        title: '22px',
+        title: '25px',
         body: ['16px', '26px'],
+        field: '16px',
         meta: '13px',
       },
       transitionDuration: {

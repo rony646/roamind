@@ -17,7 +17,7 @@ export function SearchField({ value, placeholder, clearLabel, onChange }: Search
       <Icon name="magnify" size="large" />
       <View className="flex-1">
         <TextInput
-          variant="bare"
+          variant="inline"
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}
