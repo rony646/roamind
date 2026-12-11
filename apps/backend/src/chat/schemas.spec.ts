@@ -60,7 +60,10 @@ describe('chat schemas', () => {
     }
   });
 
-  it('parses token, done and error events', () => {
+  it('parses start, token, done and error events', () => {
+    expect(
+      streamEventSchema.safeParse({ type: 'start', conversationId: CONVERSATION_ID }).success,
+    ).toBe(true);
     expect(streamEventSchema.safeParse({ type: 'token', content: 'Hi' }).success).toBe(true);
     expect(
       streamEventSchema.safeParse({

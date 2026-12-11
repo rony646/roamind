@@ -17,7 +17,7 @@ const config = {
         text: '#F4F4F2',
         muted: '#9B9B96',
         line: '#2A2B30',
-        accent: '#FF4D00',
+        accent: '#3D6E5D',
       },
       fontSize: {
         title: '22px',
