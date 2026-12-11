@@ -80,6 +80,22 @@ export class ConversationsController {
       ),
     );
   }
+
+  @Post(':id/regenerate')
+  async regenerate(
+    @CurrentUserParam() user: CurrentUser,
+    @Param('id') conversationId: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    await writeEvents(
+      response,
+      this.conversations.regenerate(
+        user.id,
+        parseConversationId(conversationId),
+        requestSignal(response),
+      ),
+    );
+  }
 }
 
 function parseConversationId(conversationId: string): string {

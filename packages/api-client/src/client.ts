@@ -28,6 +28,7 @@ import {
   messagesPath,
   MISSING_REFRESH_TOKEN_MESSAGE,
   REFRESH_PATH,
+  regeneratePath,
   REQUEST_FAILED_MESSAGE,
   SSE_MEDIA_TYPE,
 } from './constants.js';
@@ -57,6 +58,7 @@ export type ApiClient = {
     content: string,
     signal?: AbortSignal,
   ): AsyncIterable<StreamEvent>;
+  regenerate(conversationId: string, signal?: AbortSignal): AsyncIterable<StreamEvent>;
   listConversations(): Promise<ConversationListItem[]>;
   getConversation(conversationId: string): Promise<ConversationDetail>;
   deleteConversation(conversationId: string): Promise<void>;
@@ -70,6 +72,7 @@ export function createClient(options: ClientOptions): ApiClient {
     login,
     createConversation,
     sendMessage,
+    regenerate,
     listConversations,
     getConversation,
     deleteConversation,
@@ -104,6 +107,13 @@ export function createClient(options: ClientOptions): ApiClient {
     signal?: AbortSignal,
   ): AsyncGenerator<StreamEvent> {
     yield* postStream(messagesPath(conversationId), messageBodySchema.parse({ content }), signal);
+  }
+
+  async function* regenerate(
+    conversationId: string,
+    signal?: AbortSignal,
+  ): AsyncGenerator<StreamEvent> {
+    yield* postStream(regeneratePath(conversationId), null, signal);
   }
 
   async function listConversations(): Promise<ConversationListItem[]> {
@@ -144,7 +154,7 @@ export function createClient(options: ClientOptions): ApiClient {
 
   async function* postStream(
     path: string,
-    body: { content: string },
+    body: { content: string } | null,
     signal: AbortSignal | undefined,
   ): AsyncGenerator<StreamEvent> {
     try {
@@ -159,7 +169,7 @@ export function createClient(options: ClientOptions): ApiClient {
 
   async function* readStream(
     path: string,
-    body: { content: string },
+    body: { content: string } | null,
     signal: AbortSignal | undefined,
   ): AsyncGenerator<StreamEvent> {
     const response = await request(path, HTTP_POST, body, SSE_MEDIA_TYPE, true, signal);

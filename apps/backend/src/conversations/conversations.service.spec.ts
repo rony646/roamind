@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { StreamEvent } from '@roamind/shared';
 import { desc, eq } from 'drizzle-orm';
@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../config/env.js';
 import type { DatabaseService } from '../database/database.service.js';
 import { conversations } from '../database/schema/conversations.js';
+import { messages } from '../database/schema/messages.js';
 import type { LLMMessage, LLMProvider } from '../llm/llm-provider.js';
 import {
   ASSISTANT_FAILED_MESSAGE,
@@ -27,11 +28,17 @@ const EARLIER_CONTENT = 'Earlier question';
 const EARLIER_REPLY = 'Earlier answer';
 const PROVIDER_FAILURE = 'context length exceeded';
 const ABORTED_FAILURE = 'Request was aborted.';
+const OLD_REPLY_ID = 'cf6b2c50-7384-4596-e132-5d6e7f8091a2';
+const OLD_REPLY = 'Old answer';
+const LATER_QUESTION_ID = 'd07c3d61-8495-46a7-f243-6e7f8091a2b3';
+const LATER_QUESTION = 'Later question';
 const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
 const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
 const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-d021-4c5d6e7f8091';
 
 type StoredRow = Record<string, unknown>;
+
+type HistoryRow = LLMMessage & { id?: string };
 
 type ConversationRow = {
   id: string;
@@ -51,7 +58,7 @@ type MessageRow = {
 
 function createService(options?: {
   owned?: boolean;
-  history?: LLMMessage[];
+  history?: HistoryRow[];
   fail?: boolean;
   conversationRows?: ConversationRow[];
   detailMessages?: MessageRow[];
@@ -137,7 +144,17 @@ function createService(options?: {
     { stream } as unknown as LLMProvider,
   );
 
-  return { service, inserts, updates, stream, where, orderBy, remove };
+  return { service, inserts, updates, stream, where, orderBy, remove, deleteWhere };
+}
+
+function stopBeforeFirstToken(controller: AbortController): () => AsyncGenerator<string> {
+  return async function* () {
+    controller.abort();
+    if (controller.signal.aborted) {
+      throw new Error(ABORTED_FAILURE);
+    }
+    yield FIRST_CHUNK;
+  };
 }
 
 async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
@@ -261,13 +278,7 @@ describe('ConversationsService', () => {
   it('saves no reply and emits nothing when stopped before the first token', async () => {
     const controller = new AbortController();
     const { service, inserts, updates } = createService({
-      stream: async function* () {
-        controller.abort();
-        if (controller.signal.aborted) {
-          throw new Error(ABORTED_FAILURE);
-        }
-        yield FIRST_CHUNK;
-      },
+      stream: stopBeforeFirstToken(controller),
     });
 
     const events = await collect(service.create(USER_ID, CONTENT, controller.signal));
@@ -365,5 +376,110 @@ describe('ConversationsService', () => {
     await expect(service.remove(OTHER_USER_ID, CONVERSATION_ID)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  describe('regenerate', () => {
+    const question: HistoryRow = { id: USER_MESSAGE_ID, role: MESSAGE_ROLE_USER, content: CONTENT };
+    const oldReply: HistoryRow = {
+      id: OLD_REPLY_ID,
+      role: MESSAGE_ROLE_ASSISTANT,
+      content: OLD_REPLY,
+    };
+    const newReply = {
+      conversationId: CONVERSATION_ID,
+      role: MESSAGE_ROLE_ASSISTANT,
+      content: `${FIRST_CHUNK}${SECOND_CHUNK}`,
+      model: MODEL,
+      tokens: null,
+    };
+
+    it('replaces the last reply with a new one from the history before it', async () => {
+      const { service, inserts, updates, stream, remove, deleteWhere } = createService({
+        history: [question, oldReply],
+      });
+      const signal = new AbortController().signal;
+
+      const events = await collect(service.regenerate(USER_ID, CONVERSATION_ID, signal));
+
+      expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
+      expect(stream).toHaveBeenCalledWith([{ role: MESSAGE_ROLE_USER, content: CONTENT }], signal);
+      expect(inserts).toEqual([newReply]);
+      expect(remove).toHaveBeenCalledWith(messages);
+      expect(deleteWhere).toHaveBeenCalledWith(eq(messages.id, OLD_REPLY_ID));
+      expect(updates).toHaveLength(1);
+    });
+
+    it('answers an unanswered last message and deletes nothing', async () => {
+      const laterQuestion: HistoryRow = {
+        id: LATER_QUESTION_ID,
+        role: MESSAGE_ROLE_USER,
+        content: LATER_QUESTION,
+      };
+      const { service, inserts, stream, remove } = createService({
+        history: [question, oldReply, laterQuestion],
+      });
+      const signal = new AbortController().signal;
+
+      const events = await collect(service.regenerate(USER_ID, CONVERSATION_ID, signal));
+
+      expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
+      expect(stream).toHaveBeenCalledWith(
+        [
+          { role: MESSAGE_ROLE_USER, content: CONTENT },
+          { role: MESSAGE_ROLE_ASSISTANT, content: OLD_REPLY },
+          { role: MESSAGE_ROLE_USER, content: LATER_QUESTION },
+        ],
+        signal,
+      );
+      expect(inserts).toEqual([newReply]);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old reply when the provider fails', async () => {
+      const { service, inserts, remove } = createService({
+        history: [question, oldReply],
+        fail: true,
+      });
+
+      const events = await collect(
+        service.regenerate(USER_ID, CONVERSATION_ID, new AbortController().signal),
+      );
+
+      expect(events).toEqual([{ type: 'error', message: ASSISTANT_FAILED_MESSAGE }]);
+      expect(inserts).toEqual([]);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('keeps the old reply when stopped before the first token', async () => {
+      const controller = new AbortController();
+      const { service, inserts, remove } = createService({
+        history: [question, oldReply],
+        stream: stopBeforeFirstToken(controller),
+      });
+
+      const events = await collect(service.regenerate(USER_ID, CONVERSATION_ID, controller.signal));
+
+      expect(events).toEqual([]);
+      expect(inserts).toEqual([]);
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for another user conversation', async () => {
+      const { service, stream } = createService({ owned: false });
+
+      await expect(
+        collect(service.regenerate(OTHER_USER_ID, CONVERSATION_ID, new AbortController().signal)),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(stream).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 when there is nothing to regenerate', async () => {
+      const { service, stream } = createService({ history: [] });
+
+      await expect(
+        collect(service.regenerate(USER_ID, CONVERSATION_ID, new AbortController().signal)),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(stream).not.toHaveBeenCalled();
+    });
   });
 });
