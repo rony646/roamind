@@ -318,4 +318,29 @@ describe('createClient', () => {
     await expect(pending).resolves.toEqual([]);
     expect(signals[0]?.aborted).toBe(true);
   });
+
+  it('regenerates with no body and yields the streamed reply', async () => {
+    const { fetch, requests } = createFetch(() =>
+      streamResponse([`${TOKEN_PREFIX}${TOKEN_SUFFIX}`, DONE_FRAME]),
+    );
+    const client = createClient({
+      baseUrl: BASE_URL,
+      fetch,
+      tokenStore: createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN }),
+    });
+
+    const events = await collect(client.regenerate(CONVERSATION_ID));
+
+    expect(events).toEqual([
+      { type: 'token', content: 'Hi' },
+      { type: 'done', conversationId: CONVERSATION_ID, messageId: MESSAGE_ID },
+    ]);
+    expect(requests).toEqual([
+      {
+        url: `${BASE_URL}/conversations/${CONVERSATION_ID}/regenerate`,
+        authorization: `Bearer ${ACCESS_TOKEN}`,
+        body: null,
+      },
+    ]);
+  });
 });

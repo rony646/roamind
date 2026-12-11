@@ -32,3 +32,7 @@ export function messagesPath(conversationId: string): string {
 export function conversationPath(conversationId: string): string {
   return `/conversations/${conversationId}`;
 }
+
+export function regeneratePath(conversationId: string): string {
+  return `/conversations/${conversationId}/regenerate`;
+}
