@@ -174,13 +174,14 @@ async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[
 }
 
 describe('ConversationsService', () => {
-  it('creates a conversation, saves both messages, and emits token then done', async () => {
+  it('creates a conversation, saves both messages, and emits start, tokens and done', async () => {
     const { service, inserts, updates, stream } = createService();
     const signal = new AbortController().signal;
 
     const events = await collect(service.create(USER_ID, CONTENT, signal));
 
-    expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
+    expect(events.map((event) => event.type)).toEqual(['start', 'token', 'token', 'done']);
+    expect(events[0]).toEqual({ type: 'start', conversationId: CONVERSATION_ID });
     expect(events.at(-1)).toEqual({
       type: 'done',
       conversationId: CONVERSATION_ID,
@@ -243,7 +244,10 @@ describe('ConversationsService', () => {
 
     const events = await collect(service.create(USER_ID, CONTENT, new AbortController().signal));
 
-    expect(events).toEqual([{ type: 'error', message: ASSISTANT_FAILED_MESSAGE }]);
+    expect(events).toEqual([
+      { type: 'start', conversationId: CONVERSATION_ID },
+      { type: 'error', message: ASSISTANT_FAILED_MESSAGE },
+    ]);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_USER)).toBe(true);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_ASSISTANT)).toBe(false);
     expect(updates).toHaveLength(0);
@@ -269,6 +273,7 @@ describe('ConversationsService', () => {
       const events = await collect(service.create(USER_ID, CONTENT, controller.signal));
 
       expect(events).toEqual([
+        { type: 'start', conversationId: CONVERSATION_ID },
         { type: 'token', content: FIRST_CHUNK },
         { type: 'done', conversationId: CONVERSATION_ID, messageId: ASSISTANT_MESSAGE_ID },
       ]);
@@ -283,7 +288,7 @@ describe('ConversationsService', () => {
     },
   );
 
-  it('saves no reply and emits nothing when stopped before the first token', async () => {
+  it('saves no reply and emits only start when stopped before the first token', async () => {
     const controller = new AbortController();
     const { service, inserts, updates } = createService({
       stream: stopBeforeFirstToken(controller),
@@ -291,7 +296,7 @@ describe('ConversationsService', () => {
 
     const events = await collect(service.create(USER_ID, CONTENT, controller.signal));
 
-    expect(events).toEqual([]);
+    expect(events).toEqual([{ type: 'start', conversationId: CONVERSATION_ID }]);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_USER)).toBe(true);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_ASSISTANT)).toBe(false);
     expect(updates).toHaveLength(0);

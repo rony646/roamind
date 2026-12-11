@@ -8,6 +8,7 @@ const MESSAGE_CONTENT_TOO_LONG_MESSAGE = `Message content must be at most ${MAX_
 const MESSAGE_ROLE_USER = 'user';
 const MESSAGE_ROLE_ASSISTANT = 'assistant';
 const MESSAGE_ROLE_SYSTEM = 'system';
+const STREAM_EVENT_START = 'start';
 const STREAM_EVENT_TOKEN = 'token';
 const STREAM_EVENT_DONE = 'done';
 const STREAM_EVENT_ERROR = 'error';
@@ -45,6 +46,11 @@ export const messageBodySchema = z.object({
   content: messageContentSchema,
 });
 
+const streamStartEventSchema = z.object({
+  type: z.literal(STREAM_EVENT_START),
+  conversationId: z.uuid(),
+});
+
 const streamTokenEventSchema = z.object({
   type: z.literal(STREAM_EVENT_TOKEN),
   content: z.string(),
@@ -62,6 +68,7 @@ const streamErrorEventSchema = z.object({
 });
 
 export const streamEventSchema = z.discriminatedUnion('type', [
+  streamStartEventSchema,
   streamTokenEventSchema,
   streamDoneEventSchema,
   streamErrorEventSchema,

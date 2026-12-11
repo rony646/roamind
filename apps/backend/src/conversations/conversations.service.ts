@@ -126,6 +126,7 @@ export class ConversationsService {
     const conversation = await this.insertConversation(userId, model);
     const userMessage: LLMMessage = { role: MESSAGE_ROLE_USER, content };
     await this.insertMessage(conversation.id, userMessage, null);
+    yield { type: 'start', conversationId: conversation.id };
 
     yield* this.streamReply({
       conversationId: conversation.id,

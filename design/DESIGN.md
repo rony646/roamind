@@ -1,6 +1,6 @@
 # Roamind
 
-Dark chat for long reading. One vivid accent. Everything else stays quiet.
+Dark chat for long reading. One green accent. Everything else stays quiet.
 
 The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A Stitch print that disagrees loses.
 
@@ -13,11 +13,11 @@ The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A 
 | text       | `#F4F4F2` | Primary text                                       |
 | muted      | `#9B9B96` | Secondary text, placeholders                       |
 | line       | `#2A2B30` | Hairline dividers                                  |
-| accent     | `#FF4D00` | Send, the active list row, the streaming indicator |
+| accent     | `#3D6E5D` | Send, the active list row, the streaming indicator |
 
 The accent appears only in those three places. User bubbles, body text, borders, and icons do not use it.
 
-The Stitch HTML uses background `#121316` and a green accent (`#486e5e` on the streaming indicator and stop control). These tokens stay `#0C0D0F` and `#FF4D00`.
+The Stitch HTML uses background `#121316` and several greens (`#3d6e5d`, `#486e5e`, `#688f7f`). The background token stays `#0C0D0F`. The accent is the single green `#3D6E5D`, the fill of the stop control in the chat print, for every accent use.
 
 Not pure black. Not a second highlight color.
 
