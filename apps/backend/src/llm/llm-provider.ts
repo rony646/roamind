@@ -9,4 +9,5 @@ export type LLMMessage = {
 
 export interface LLMProvider {
   stream(messages: LLMMessage[], signal: AbortSignal): AsyncIterable<string>;
+  complete(messages: LLMMessage[], signal: AbortSignal): Promise<string>;
 }

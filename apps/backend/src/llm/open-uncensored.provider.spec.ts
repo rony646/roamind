@@ -9,6 +9,7 @@ const MODEL = 'test-model';
 const FIRST_CHUNK = 'Hello';
 const SECOND_CHUNK = ' world';
 const EMPTY_CHUNK = '';
+const TITLE = 'Greeting the user';
 
 const MESSAGES: LLMMessage[] = [{ role: 'user', content: 'Say hello' }];
 
@@ -80,5 +81,28 @@ describe('OpenUncensoredProvider', () => {
     const provider = new OpenUncensoredProvider(createConfig(), client);
 
     await expect(collect(provider.stream(MESSAGES, controller.signal))).resolves.toEqual([]);
+  });
+
+  it('returns the whole text of a completion that is not streamed', async () => {
+    const create = vi.fn().mockResolvedValue({ choices: [{ message: { content: TITLE } }] });
+    const provider = new OpenUncensoredProvider(createConfig(), {
+      chat: { completions: { create } },
+    });
+    const signal = new AbortController().signal;
+
+    await expect(provider.complete(MESSAGES, signal)).resolves.toBe(TITLE);
+    expect(create).toHaveBeenCalledWith(
+      { model: MODEL, messages: MESSAGES, stream: false },
+      { signal },
+    );
+  });
+
+  it('returns an empty string when the completion has no content', async () => {
+    const create = vi.fn().mockResolvedValue({ choices: [{ message: { content: null } }] });
+    const provider = new OpenUncensoredProvider(createConfig(), {
+      chat: { completions: { create } },
+    });
+
+    await expect(provider.complete(MESSAGES, new AbortController().signal)).resolves.toBe('');
   });
 });

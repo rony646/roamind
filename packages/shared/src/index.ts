@@ -9,6 +9,7 @@ export {
 export type { AuthTokens, CurrentUser, LoginBody, RefreshTokenBody, RegisterBody } from './auth.js';
 export {
   MAX_MESSAGE_LENGTH,
+  MAX_TITLE_LENGTH,
   conversationDetailSchema,
   conversationListItemSchema,
   messageBodySchema,

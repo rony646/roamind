@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const MAX_MESSAGE_LENGTH = 32000;
+export const MAX_TITLE_LENGTH = 60;
 
 const MESSAGE_CONTENT_REQUIRED_MESSAGE = 'Message content is required';
 const MESSAGE_CONTENT_TOO_LONG_MESSAGE = `Message content must be at most ${MAX_MESSAGE_LENGTH} characters`;

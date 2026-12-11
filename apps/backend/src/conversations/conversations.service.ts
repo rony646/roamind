@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type {
   ConversationDetail,
@@ -6,12 +6,13 @@ import type {
   Message,
   StreamEvent,
 } from '@roamind/shared';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { Env } from '../config/env.js';
 import { DatabaseService } from '../database/database.service.js';
 import { conversations } from '../database/schema/conversations.js';
 import { messages } from '../database/schema/messages.js';
 import { LLM_PROVIDER, type LLMMessage, type LLMProvider } from '../llm/llm-provider.js';
+import { cleanTitle, titleExchange, titleMessages } from './conversation-title.js';
 import {
   ASSISTANT_FAILED_MESSAGE,
   CONVERSATION_INSERT_FAILED_MESSAGE,
@@ -21,6 +22,8 @@ import {
   MESSAGE_ROLE_SYSTEM,
   MESSAGE_ROLE_USER,
   NOTHING_TO_REGENERATE_MESSAGE,
+  TITLE_FAILED_MESSAGE,
+  TITLE_TIMEOUT_MS,
   UNEXPECTED_MESSAGE_ROLE_MESSAGE,
 } from './conversations.constants.js';
 
@@ -54,6 +57,13 @@ type RegenerationPlan = {
   replacedMessageId: string | null;
 };
 
+type ReplyRequest = RegenerationPlan & {
+  conversationId: string;
+  model: string;
+  signal: AbortSignal;
+  needsTitle: boolean;
+};
+
 type ConversationRow = {
   id: string;
   title: string | null;
@@ -72,6 +82,8 @@ type MessageRow = {
 
 @Injectable()
 export class ConversationsService {
+  private readonly logger = new Logger(ConversationsService.name);
+
   constructor(
     private readonly database: DatabaseService,
     private readonly config: ConfigService<Env, true>,
@@ -115,7 +127,14 @@ export class ConversationsService {
     const userMessage: LLMMessage = { role: MESSAGE_ROLE_USER, content };
     await this.insertMessage(conversation.id, userMessage, null);
 
-    yield* this.streamReply(conversation.id, [userMessage], model, signal, null);
+    yield* this.streamReply({
+      conversationId: conversation.id,
+      history: [userMessage],
+      model,
+      signal,
+      replacedMessageId: null,
+      needsTitle: true,
+    });
   }
 
   async *send(
@@ -124,14 +143,20 @@ export class ConversationsService {
     content: string,
     signal: AbortSignal,
   ): AsyncIterable<StreamEvent> {
-    await this.findOwnedConversation(userId, conversationId);
+    const conversation = await this.findOwnedConversation(userId, conversationId);
     const model = this.model();
     const userMessage: LLMMessage = { role: MESSAGE_ROLE_USER, content };
     await this.insertMessage(conversationId, userMessage, null);
     const rows = await this.listHistory(conversationId);
-    const history = rows.map((row) => toLlmMessage(row));
 
-    yield* this.streamReply(conversationId, history, model, signal, null);
+    yield* this.streamReply({
+      conversationId,
+      history: rows.map((row) => toLlmMessage(row)),
+      model,
+      signal,
+      replacedMessageId: null,
+      needsTitle: conversation.title === null,
+    });
   }
 
   async *regenerate(
@@ -139,11 +164,17 @@ export class ConversationsService {
     conversationId: string,
     signal: AbortSignal,
   ): AsyncIterable<StreamEvent> {
-    await this.findOwnedConversation(userId, conversationId);
+    const conversation = await this.findOwnedConversation(userId, conversationId);
     const model = this.model();
     const plan = planRegeneration(await this.listHistory(conversationId));
 
-    yield* this.streamReply(conversationId, plan.history, model, signal, plan.replacedMessageId);
+    yield* this.streamReply({
+      ...plan,
+      conversationId,
+      model,
+      signal,
+      needsTitle: conversation.title === null,
+    });
   }
 
   private model(): string {
@@ -237,13 +268,8 @@ export class ConversationsService {
       .where(eq(conversations.id, conversationId));
   }
 
-  private async *streamReply(
-    conversationId: string,
-    history: LLMMessage[],
-    model: string,
-    signal: AbortSignal,
-    replacedMessageId: string | null,
-  ): AsyncIterable<StreamEvent> {
+  private async *streamReply(request: ReplyRequest): AsyncIterable<StreamEvent> {
+    const { conversationId, history, model, signal, replacedMessageId } = request;
     const parts: string[] = [];
 
     try {
@@ -262,16 +288,51 @@ export class ConversationsService {
       return;
     }
 
+    const reply = parts.join('');
     const assistant = await this.insertMessage(
       conversationId,
-      { role: MESSAGE_ROLE_ASSISTANT, content: parts.join('') },
+      { role: MESSAGE_ROLE_ASSISTANT, content: reply },
       model,
     );
     if (replacedMessageId) {
       await this.deleteMessage(replacedMessageId);
     }
     await this.touchConversation(conversationId);
+    if (request.needsTitle) {
+      void this.nameConversation(conversationId, history, reply);
+    }
     yield { type: 'done', conversationId, messageId: assistant.id };
+  }
+
+  private async nameConversation(
+    conversationId: string,
+    history: LLMMessage[],
+    reply: string,
+  ): Promise<void> {
+    const exchange = titleExchange(history, reply);
+    if (!exchange) {
+      return;
+    }
+
+    try {
+      const raw = await this.llm.complete(
+        titleMessages(exchange),
+        AbortSignal.timeout(TITLE_TIMEOUT_MS),
+      );
+      const title = cleanTitle(raw);
+      if (title) {
+        await this.saveTitle(conversationId, title);
+      }
+    } catch (error) {
+      this.logger.warn(`${TITLE_FAILED_MESSAGE}: ${String(error)}`);
+    }
+  }
+
+  private async saveTitle(conversationId: string, title: string): Promise<void> {
+    await this.database.client
+      .update(conversations)
+      .set({ title })
+      .where(and(eq(conversations.id, conversationId), isNull(conversations.title)));
   }
 }
 

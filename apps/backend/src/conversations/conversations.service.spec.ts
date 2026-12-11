@@ -13,6 +13,7 @@ import {
   MESSAGE_ROLE_ASSISTANT,
   MESSAGE_ROLE_USER,
 } from './conversations.constants.js';
+import { titleMessages } from './conversation-title.js';
 import { ConversationsService } from './conversations.service.js';
 
 const USER_ID = '6f0b6c9a-1d2e-4f3a-8b7c-9d0e1f2a3b4c';
@@ -32,6 +33,8 @@ const OLD_REPLY_ID = 'cf6b2c50-7384-4596-e132-5d6e7f8091a2';
 const OLD_REPLY = 'Old answer';
 const LATER_QUESTION_ID = 'd07c3d61-8495-46a7-f243-6e7f8091a2b3';
 const LATER_QUESTION = 'Later question';
+const TITLE = 'Greeting the user';
+const EXISTING_TITLE = 'Existing title';
 const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
 const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
 const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-d021-4c5d6e7f8091';
@@ -63,6 +66,7 @@ function createService(options?: {
   conversationRows?: ConversationRow[];
   detailMessages?: MessageRow[];
   stream?: () => AsyncGenerator<string>;
+  complete?: LLMProvider['complete'];
 }) {
   const inserts: StoredRow[] = [];
   const updates: StoredRow[] = [];
@@ -138,13 +142,17 @@ function createService(options?: {
     yield SECOND_CHUNK;
   });
 
+  const complete = vi.fn<LLMProvider['complete']>(
+    options?.complete ?? (() => new Promise<string>(() => undefined)),
+  );
+
   const service = new ConversationsService(
     { client: { insert, select, update, delete: remove } } as unknown as DatabaseService,
     { get: () => MODEL } as unknown as ConfigService<Env, true>,
-    { stream } as unknown as LLMProvider,
+    { stream, complete } as unknown as LLMProvider,
   );
 
-  return { service, inserts, updates, stream, where, orderBy, remove, deleteWhere };
+  return { service, inserts, updates, stream, complete, where, orderBy, remove, deleteWhere };
 }
 
 function stopBeforeFirstToken(controller: AbortController): () => AsyncGenerator<string> {
@@ -480,6 +488,94 @@ describe('ConversationsService', () => {
         collect(service.regenerate(USER_ID, CONVERSATION_ID, new AbortController().signal)),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(stream).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('title', () => {
+    const titled = (title: string | null): ConversationRow[] => [
+      { id: CONVERSATION_ID, title, model: MODEL, updatedAt: NEWER_UPDATED_AT },
+    ];
+    const savedTitles = (updates: StoredRow[]) => updates.filter((row) => 'title' in row);
+
+    it('names a new conversation from its first exchange after done', async () => {
+      let resolveTitle: (title: string) => void = () => undefined;
+      const { service, updates, complete } = createService({
+        complete: () =>
+          new Promise<string>((resolve) => {
+            resolveTitle = resolve;
+          }),
+      });
+      const signal = new AbortController().signal;
+
+      const events = await collect(service.create(USER_ID, CONTENT, signal));
+
+      expect(events.at(-1)?.type).toBe('done');
+      expect(savedTitles(updates)).toEqual([]);
+      expect(complete).toHaveBeenCalledWith(
+        titleMessages({ question: CONTENT, answer: `${FIRST_CHUNK}${SECOND_CHUNK}` }),
+        expect.any(AbortSignal),
+      );
+      expect(complete.mock.calls[0]?.[1]).not.toBe(signal);
+
+      resolveTitle(`"${TITLE}"`);
+
+      await vi.waitFor(() => expect(savedTitles(updates)).toEqual([{ title: TITLE }]));
+    });
+
+    it('leaves an existing title alone', async () => {
+      const { service, complete } = createService({ conversationRows: titled(EXISTING_TITLE) });
+
+      await collect(service.send(USER_ID, CONVERSATION_ID, CONTENT, new AbortController().signal));
+
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('names an untitled conversation from its first exchange on a later reply', async () => {
+      const { service, updates, complete } = createService({
+        conversationRows: titled(null),
+        history: [
+          { role: MESSAGE_ROLE_USER, content: EARLIER_CONTENT },
+          { role: MESSAGE_ROLE_ASSISTANT, content: EARLIER_REPLY },
+          { role: MESSAGE_ROLE_USER, content: CONTENT },
+        ],
+        complete: () => Promise.resolve(TITLE),
+      });
+
+      await collect(service.send(USER_ID, CONVERSATION_ID, CONTENT, new AbortController().signal));
+
+      expect(complete).toHaveBeenCalledWith(
+        titleMessages({ question: EARLIER_CONTENT, answer: EARLIER_REPLY }),
+        expect.any(AbortSignal),
+      );
+      await vi.waitFor(() => expect(savedTitles(updates)).toEqual([{ title: TITLE }]));
+    });
+
+    it('still finishes the reply and saves no title when the title call fails', async () => {
+      const { service, updates, complete } = createService({
+        complete: () => Promise.reject(new Error(PROVIDER_FAILURE)),
+      });
+
+      const events = await collect(service.create(USER_ID, CONTENT, new AbortController().signal));
+
+      expect(events.at(-1)?.type).toBe('done');
+      await vi.waitFor(() => expect(complete).toHaveBeenCalled());
+      expect(savedTitles(updates)).toEqual([]);
+    });
+
+    it('names the conversation when the reply is stopped mid-stream', async () => {
+      const controller = new AbortController();
+      const { service, updates, complete } = createService({
+        stream: async function* () {
+          yield FIRST_CHUNK;
+          controller.abort();
+        },
+        complete: () => Promise.resolve(TITLE),
+      });
+
+      await collect(service.create(USER_ID, CONTENT, controller.signal));
+
+      await vi.waitFor(() => expect(savedTitles(updates)).toEqual([{ title: TITLE }]));
+      expect(complete.mock.calls[0]?.[1]?.aborted).toBe(false);
     });
   });
 });
