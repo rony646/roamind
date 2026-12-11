@@ -2,9 +2,13 @@ import { useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
 import { IconButton } from '../../components/ui/IconButton';
 import { Logo } from '../../components/ui/Logo';
-import { BACK_LABEL, NEW_CONVERSATION_ID, NEW_CONVERSATION_LABEL, TITLE } from '../../constants';
-
-const CHAT_ROUTE = '/chat/[id]' as const;
+import {
+  BACK_LABEL,
+  CHAT_ROUTE,
+  NEW_CHAT_LABEL,
+  NEW_CONVERSATION_ID,
+  TITLE,
+} from '../../constants';
 
 export function ChatHeader() {
   const router = useRouter();
@@ -22,7 +26,7 @@ export function ChatHeader() {
       </View>
       <IconButton
         icon="square-edit-outline"
-        label={NEW_CONVERSATION_LABEL}
+        label={NEW_CHAT_LABEL}
         onPress={startNewConversation}
       />
     </View>

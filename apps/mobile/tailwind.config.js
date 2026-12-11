@@ -18,6 +18,7 @@ const config = {
         muted: '#9B9B96',
         line: '#2A2B30',
         accent: '#3D6E5D',
+        danger: '#93000A',
       },
       fontSize: {
         title: '22px',

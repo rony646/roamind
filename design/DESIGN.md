@@ -14,12 +14,13 @@ The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A 
 | muted      | `#9B9B96` | Secondary text, placeholders                       |
 | line       | `#2A2B30` | Hairline dividers                                  |
 | accent     | `#3D6E5D` | Send, the active list row, the streaming indicator |
+| danger     | `#93000A` | The swipe-to-delete action only                    |
 
 The accent appears only in those three places. User bubbles, body text, borders, and icons do not use it.
 
 The Stitch HTML uses background `#121316` and several greens (`#3d6e5d`, `#486e5e`, `#688f7f`). The background token stays `#0C0D0F`. The accent is the single green `#3D6E5D`, the fill of the stop control in the chat print, for every accent use.
 
-Not pure black. Not a second highlight color.
+Not pure black. Not a second highlight color. Danger is not a highlight: it shows only behind a row being swiped away, the red of the list print's Delete action.
 
 ## Type
 
@@ -49,10 +50,10 @@ Radius 12 on bubbles, fields, and buttons. Code blocks use 8.
 
 ## Components
 
-- **Button.** Accent fill only for the primary action (Send, Stop, Log in, Save). Other actions are quiet, on `surface`.
+- **Button.** Accent fill only for the primary action (Send, Stop, Log in, Save, Nova conversa on the list). It may carry one leading icon. Other actions are quiet, on `surface`.
 - **TextInput.** `surface` fill, `line` border, `muted` placeholder.
 - **MessageBubble.** User: `surface` is wrong here; the user bubble is `line` on `background`, text in `text`. Assistant: no bubble fill, text on `background`.
-- **ConversationListItem.** Full width. The open one shows a 3px accent bar on the left. No accent anywhere else on the row.
+- **ConversationListItem.** Full width. A round `surface` icon, the title, and the time in `meta` on the right. The open one shows a 3px accent bar on the left. No accent anywhere else on the row. Swipe left to reveal a `danger` Delete action.
 - **CodeBlock.** `surface` fill, mono, a small copy control in `muted`.
 - **StreamingIndicator.** Accent. The only looping motion.
 

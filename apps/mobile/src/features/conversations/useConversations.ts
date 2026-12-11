@@ -7,6 +7,7 @@ import { newestFirst } from './newestFirst';
 
 export type Conversations = {
   conversations: ConversationListItem[];
+  loaded: boolean;
   error: string | null;
   remove: (conversationId: string) => void;
 };
@@ -14,6 +15,7 @@ export type Conversations = {
 export function useConversations(): Conversations {
   const client = requireApiClient();
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -22,6 +24,7 @@ export function useConversations(): Conversations {
         .listConversations()
         .then((items) => {
           setConversations(newestFirst(items));
+          setLoaded(true);
           setError(null);
         })
         .catch((caught: unknown) => setError(errorMessage(caught)));
@@ -42,5 +45,5 @@ export function useConversations(): Conversations {
     void removeConversation(conversationId);
   }
 
-  return { conversations, error, remove };
+  return { conversations, loaded, error, remove };
 }

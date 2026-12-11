@@ -1,88 +1,45 @@
-import { useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import {
-  CANCEL_LABEL,
-  DELETE_CONVERSATION_MESSAGE,
-  DELETE_CONVERSATION_TITLE,
-  DELETE_LABEL,
-  ERROR_COLOR,
-  FIELD_BORDER_COLOR,
-  FIELD_GAP,
-  NEW_CHAT_LABEL,
-  NEW_CONVERSATION_ID,
-  SCREEN_PADDING,
-} from '../../constants';
-import { useConversations } from './useConversations';
+import type { ConversationListItem as Conversation } from '@roamind/shared';
+import { SectionList } from 'react-native';
+import { ConversationListItem } from '../../components/ui/ConversationListItem';
+import { SwipeToDelete } from '../../components/ui/SwipeToDelete';
+import { DELETE_LABEL } from '../../constants';
+import { ConversationSectionHeader } from './ConversationSectionHeader';
+import { ConversationsTitle } from './ConversationsTitle';
+import { groupByDay } from './groupByDay';
+import { timeLabel } from './timeLabel';
 
-const ALERT_CANCEL = 'cancel' as const;
-const ALERT_DESTRUCTIVE = 'destructive' as const;
-const CHAT_ROUTE = '/chat/[id]' as const;
+type ConversationListProps = {
+  conversations: Conversation[];
+  onOpen: (conversationId: string) => void;
+  onDelete: (conversationId: string) => void;
+  onNewChat: () => void;
+};
 
-export function ConversationList() {
-  const { conversations, error, remove } = useConversations();
-  const router = useRouter();
-
-  function open(conversationId: string): void {
-    router.push({ pathname: CHAT_ROUTE, params: { id: conversationId } });
-  }
-
-  function confirmDelete(conversationId: string): void {
-    Alert.alert(DELETE_CONVERSATION_TITLE, DELETE_CONVERSATION_MESSAGE, [
-      { text: CANCEL_LABEL, style: ALERT_CANCEL },
-      { text: DELETE_LABEL, style: ALERT_DESTRUCTIVE, onPress: () => remove(conversationId) },
-    ]);
-  }
+export function ConversationList({
+  conversations,
+  onOpen,
+  onDelete,
+  onNewChat,
+}: ConversationListProps) {
+  const now = new Date();
 
   return (
-    <View style={styles.list}>
-      <Pressable onPress={() => open(NEW_CONVERSATION_ID)} style={styles.button}>
-        <Text>{NEW_CHAT_LABEL}</Text>
-      </Pressable>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <ScrollView style={styles.rows}>
-        {conversations.map((conversation) => (
-          <View key={conversation.id} style={styles.row}>
-            <Pressable onPress={() => open(conversation.id)} style={styles.rowTitle}>
-              <Text>{conversation.title ?? NEW_CHAT_LABEL}</Text>
-            </Pressable>
-            <Pressable onPress={() => confirmDelete(conversation.id)} style={styles.button}>
-              <Text>{DELETE_LABEL}</Text>
-            </Pressable>
-          </View>
-        ))}
-      </ScrollView>
-    </View>
+    <SectionList
+      sections={groupByDay(conversations, now)}
+      keyExtractor={(conversation) => conversation.id}
+      stickySectionHeadersEnabled={false}
+      ListHeaderComponent={<ConversationsTitle onNewChat={onNewChat} />}
+      renderSectionHeader={({ section }) => <ConversationSectionHeader bucket={section.bucket} />}
+      renderItem={({ item }) => (
+        <SwipeToDelete label={DELETE_LABEL} onDelete={() => onDelete(item.id)}>
+          <ConversationListItem
+            title={item.title}
+            time={timeLabel(item.updatedAt, now)}
+            active={false}
+            onPress={() => onOpen(item.id)}
+          />
+        </SwipeToDelete>
+      )}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  list: {
-    flex: 1,
-    gap: FIELD_GAP,
-    padding: SCREEN_PADDING,
-  },
-  rows: {
-    flex: 1,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: FIELD_GAP,
-    alignItems: 'center',
-    marginBottom: FIELD_GAP,
-  },
-  rowTitle: {
-    flex: 1,
-    borderColor: FIELD_BORDER_COLOR,
-    borderWidth: 1,
-    padding: FIELD_GAP,
-  },
-  button: {
-    alignItems: 'center',
-    borderColor: FIELD_BORDER_COLOR,
-    borderWidth: 1,
-    padding: FIELD_GAP,
-  },
-  error: {
-    color: ERROR_COLOR,
-  },
-});
