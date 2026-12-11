@@ -51,8 +51,12 @@ export type ClientOptions = {
 
 export type ApiClient = {
   login(body: LoginBody): Promise<AuthTokens>;
-  createConversation(content: string): AsyncIterable<StreamEvent>;
-  sendMessage(conversationId: string, content: string): AsyncIterable<StreamEvent>;
+  createConversation(content: string, signal?: AbortSignal): AsyncIterable<StreamEvent>;
+  sendMessage(
+    conversationId: string,
+    content: string,
+    signal?: AbortSignal,
+  ): AsyncIterable<StreamEvent>;
   listConversations(): Promise<ConversationListItem[]>;
   getConversation(conversationId: string): Promise<ConversationDetail>;
   deleteConversation(conversationId: string): Promise<void>;
@@ -87,15 +91,19 @@ export function createClient(options: ClientOptions): ApiClient {
     return tokens;
   }
 
-  async function* createConversation(content: string): AsyncGenerator<StreamEvent> {
-    yield* postStream(CREATE_CONVERSATION_PATH, messageBodySchema.parse({ content }));
+  async function* createConversation(
+    content: string,
+    signal?: AbortSignal,
+  ): AsyncGenerator<StreamEvent> {
+    yield* postStream(CREATE_CONVERSATION_PATH, messageBodySchema.parse({ content }), signal);
   }
 
   async function* sendMessage(
     conversationId: string,
     content: string,
+    signal?: AbortSignal,
   ): AsyncGenerator<StreamEvent> {
-    yield* postStream(messagesPath(conversationId), messageBodySchema.parse({ content }));
+    yield* postStream(messagesPath(conversationId), messageBodySchema.parse({ content }), signal);
   }
 
   async function listConversations(): Promise<ConversationListItem[]> {
@@ -134,8 +142,27 @@ export function createClient(options: ClientOptions): ApiClient {
     throw await readApiError(response);
   }
 
-  async function* postStream(path: string, body: { content: string }): AsyncGenerator<StreamEvent> {
-    const response = await request(path, HTTP_POST, body, SSE_MEDIA_TYPE, true);
+  async function* postStream(
+    path: string,
+    body: { content: string },
+    signal: AbortSignal | undefined,
+  ): AsyncGenerator<StreamEvent> {
+    try {
+      yield* readStream(path, body, signal);
+    } catch (error) {
+      if (signal?.aborted) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  async function* readStream(
+    path: string,
+    body: { content: string },
+    signal: AbortSignal | undefined,
+  ): AsyncGenerator<StreamEvent> {
+    const response = await request(path, HTTP_POST, body, SSE_MEDIA_TYPE, true, signal);
     if (!response.ok) {
       throw await readApiError(response);
     }
@@ -151,12 +178,14 @@ export function createClient(options: ClientOptions): ApiClient {
     body: unknown,
     accept: string,
     retry: boolean,
+    signal?: AbortSignal,
   ): Promise<Response> {
     const accessToken = await options.tokenStore.getAccessToken();
     const response = await options.fetch(url(path), {
       method,
       headers: requestHeaders(accept, accessToken, body !== null),
       body: body === null ? undefined : JSON.stringify(body),
+      signal,
     });
 
     if (response.status !== HTTP_UNAUTHORIZED || !retry) {
@@ -165,7 +194,7 @@ export function createClient(options: ClientOptions): ApiClient {
 
     await response.body?.cancel();
     await refreshTokens();
-    return request(path, method, body, accept, false);
+    return request(path, method, body, accept, false, signal);
   }
 
   async function refreshTokens(): Promise<void> {

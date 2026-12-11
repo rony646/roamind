@@ -26,6 +26,7 @@ const SECOND_CHUNK = ' there';
 const EARLIER_CONTENT = 'Earlier question';
 const EARLIER_REPLY = 'Earlier answer';
 const PROVIDER_FAILURE = 'context length exceeded';
+const ABORTED_FAILURE = 'Request was aborted.';
 const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
 const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
 const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-d021-4c5d6e7f8091';
@@ -54,6 +55,7 @@ function createService(options?: {
   fail?: boolean;
   conversationRows?: ConversationRow[];
   detailMessages?: MessageRow[];
+  stream?: () => AsyncGenerator<string>;
 }) {
   const inserts: StoredRow[] = [];
   const updates: StoredRow[] = [];
@@ -118,6 +120,10 @@ function createService(options?: {
   const deleteWhere = vi.fn(() => ({ returning: deleteReturning }));
   const remove = vi.fn(() => ({ where: deleteWhere }));
   const stream = vi.fn(async function* () {
+    if (options?.stream) {
+      yield* options.stream();
+      return;
+    }
     if (options?.fail) {
       throw new Error(PROVIDER_FAILURE);
     }
@@ -213,6 +219,60 @@ describe('ConversationsService', () => {
     const events = await collect(service.create(USER_ID, CONTENT, new AbortController().signal));
 
     expect(events).toEqual([{ type: 'error', message: ASSISTANT_FAILED_MESSAGE }]);
+    expect(inserts.some((row) => row.role === MESSAGE_ROLE_USER)).toBe(true);
+    expect(inserts.some((row) => row.role === MESSAGE_ROLE_ASSISTANT)).toBe(false);
+    expect(updates).toHaveLength(0);
+  });
+
+  it.each([
+    ['throws', true],
+    ['ends quietly', false],
+  ])(
+    'saves the partial reply and emits done when stopped mid-stream and the provider %s',
+    async (_behavior, providerThrows) => {
+      const controller = new AbortController();
+      const { service, inserts, updates } = createService({
+        stream: async function* () {
+          yield FIRST_CHUNK;
+          controller.abort();
+          if (providerThrows) {
+            throw new Error(ABORTED_FAILURE);
+          }
+        },
+      });
+
+      const events = await collect(service.create(USER_ID, CONTENT, controller.signal));
+
+      expect(events).toEqual([
+        { type: 'token', content: FIRST_CHUNK },
+        { type: 'done', conversationId: CONVERSATION_ID, messageId: ASSISTANT_MESSAGE_ID },
+      ]);
+      expect(inserts.at(-1)).toEqual({
+        conversationId: CONVERSATION_ID,
+        role: MESSAGE_ROLE_ASSISTANT,
+        content: FIRST_CHUNK,
+        model: MODEL,
+        tokens: null,
+      });
+      expect(updates).toHaveLength(1);
+    },
+  );
+
+  it('saves no reply and emits nothing when stopped before the first token', async () => {
+    const controller = new AbortController();
+    const { service, inserts, updates } = createService({
+      stream: async function* () {
+        controller.abort();
+        if (controller.signal.aborted) {
+          throw new Error(ABORTED_FAILURE);
+        }
+        yield FIRST_CHUNK;
+      },
+    });
+
+    const events = await collect(service.create(USER_ID, CONTENT, controller.signal));
+
+    expect(events).toEqual([]);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_USER)).toBe(true);
     expect(inserts.some((row) => row.role === MESSAGE_ROLE_ASSISTANT)).toBe(false);
     expect(updates).toHaveLength(0);
