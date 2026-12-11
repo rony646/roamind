@@ -54,3 +54,6 @@ export const MONTH_LABELS = [
 ] as const;
 export const EMPTY_CONVERSATIONS_TITLE = 'Nenhuma conversa ainda';
 export const EMPTY_CONVERSATIONS_MESSAGE = 'Comece uma conversa e ela aparece aqui.';
+export const SEARCH_PLACEHOLDER = 'Buscar conversas';
+export const CLEAR_SEARCH_LABEL = 'Limpar busca';
+export const NO_SEARCH_RESULTS_MESSAGE = 'Nenhuma conversa encontrada';
