@@ -10,13 +10,14 @@ export const MESSAGE_LABEL = 'Mensagem';
 export const SEND_LABEL = 'Enviar';
 export const STOP_LABEL = 'Parar';
 export const REGENERATE_LABEL = 'Regenerar';
-export const NEW_CHAT_LABEL = 'New chat';
+export const NEW_CHAT_LABEL = 'Nova conversa';
 export const BACK_LABEL = 'Voltar';
-export const DELETE_LABEL = 'Delete';
-export const CANCEL_LABEL = 'Cancel';
-export const DELETE_CONVERSATION_TITLE = 'Delete conversation';
-export const DELETE_CONVERSATION_MESSAGE = 'This removes the conversation and its messages.';
+export const DELETE_LABEL = 'Apagar';
+export const CANCEL_LABEL = 'Cancelar';
+export const DELETE_CONVERSATION_TITLE = 'Apagar conversa';
+export const DELETE_CONVERSATION_MESSAGE = 'Isso apaga a conversa e as mensagens.';
 export const NEW_CONVERSATION_ID = 'new';
+export const CHAT_ROUTE = '/chat/[id]';
 export const USER_ROLE = 'user';
 export const ASSISTANT_ROLE = 'assistant';
 export const MISSING_API_URL_MESSAGE = 'Set EXPO_PUBLIC_API_URL and restart Expo.';
@@ -33,4 +34,26 @@ export const COPY_FEEDBACK_MS = 2000;
 export const YOU_LABEL = 'Você';
 export const GENERATING_LABEL = 'Gerando';
 export const COMPOSING_LABEL = 'Roamind está escrevendo…';
-export const NEW_CONVERSATION_LABEL = 'Nova conversa';
+export const CONVERSATIONS_TITLE = 'Conversas';
+export const TODAY_LABEL = 'Hoje';
+export const YESTERDAY_LABEL = 'Ontem';
+export const EARLIER_LABEL = 'Anteriores';
+export const MONTH_LABELS = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+] as const;
+export const EMPTY_CONVERSATIONS_TITLE = 'Nenhuma conversa ainda';
+export const EMPTY_CONVERSATIONS_MESSAGE = 'Comece uma conversa e ela aparece aqui.';
+export const SEARCH_PLACEHOLDER = 'Buscar conversas';
+export const CLEAR_SEARCH_LABEL = 'Limpar busca';
+export const NO_SEARCH_RESULTS_MESSAGE = 'Nenhuma conversa encontrada';

@@ -18,10 +18,12 @@ const config = {
         muted: '#9B9B96',
         line: '#2A2B30',
         accent: '#3D6E5D',
+        danger: '#93000A',
       },
       fontSize: {
-        title: '22px',
+        title: '25px',
         body: ['16px', '26px'],
+        field: '16px',
         meta: '13px',
       },
       transitionDuration: {
