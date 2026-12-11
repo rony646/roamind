@@ -12,17 +12,25 @@ type CompletionChunk = {
 
 type CompletionStream = AsyncIterable<CompletionChunk>;
 
+type Completion = {
+  choices: Array<{ message?: { content?: string | null } | null } | undefined>;
+};
+
+type CompletionBody<Stream extends boolean> = {
+  model: string;
+  messages: LLMMessage[];
+  stream: Stream;
+};
+
+type RequestOptions = { signal: AbortSignal };
+
 export type ChatClient = {
   chat: {
     completions: {
-      create: (
-        body: {
-          model: string;
-          messages: LLMMessage[];
-          stream: true;
-        },
-        options: { signal: AbortSignal },
-      ) => Promise<CompletionStream>;
+      create: {
+        (body: CompletionBody<true>, options: RequestOptions): Promise<CompletionStream>;
+        (body: CompletionBody<false>, options: RequestOptions): Promise<Completion>;
+      };
     };
   };
 };
@@ -65,5 +73,18 @@ export class OpenUncensoredProvider implements LLMProvider {
 
       yield content;
     }
+  }
+
+  async complete(messages: LLMMessage[], signal: AbortSignal): Promise<string> {
+    const completion = await this.client.chat.completions.create(
+      {
+        model: this.model,
+        messages,
+        stream: false,
+      },
+      { signal },
+    );
+
+    return completion.choices[0]?.message?.content ?? '';
   }
 }
