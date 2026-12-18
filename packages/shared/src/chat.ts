@@ -39,6 +39,7 @@ export const conversationListItemSchema = z.object({
 });
 
 export const conversationDetailSchema = conversationListItemSchema.extend({
+  systemPrompt: z.string().nullable(),
   messages: z.array(messageSchema),
 });
 

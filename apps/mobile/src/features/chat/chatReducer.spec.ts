@@ -46,6 +46,7 @@ describe('chatReducer', () => {
       title: null,
       model: 'model',
       updatedAt: CREATED_AT,
+      systemPrompt: null,
       messages: [
         {
           id: MESSAGE_ID,

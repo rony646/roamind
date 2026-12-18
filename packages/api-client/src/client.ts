@@ -1,10 +1,14 @@
 import {
+  accountPromptBodySchema,
+  accountSchema,
   authTokensSchema,
   conversationDetailSchema,
   conversationListItemSchema,
+  conversationPromptBodySchema,
   loginBodySchema,
   messageBodySchema,
   refreshTokenBodySchema,
+  type Account,
   type AuthTokens,
   type ConversationDetail,
   type ConversationListItem,
@@ -20,12 +24,14 @@ import {
   HTTP_DELETE,
   HTTP_GET,
   HTTP_NO_CONTENT,
+  HTTP_PATCH,
   HTTP_POST,
   HTTP_UNAUTHORIZED,
   INVALID_CONVERSATION_LIST_MESSAGE,
   JSON_MEDIA_TYPE,
   LOGIN_PATH,
   LOGOUT_PATH,
+  ME_PATH,
   messagesPath,
   MISSING_REFRESH_TOKEN_MESSAGE,
   REFRESH_PATH,
@@ -65,6 +71,9 @@ export type ApiClient = {
   listConversations(): Promise<ConversationListItem[]>;
   getConversation(conversationId: string): Promise<ConversationDetail>;
   deleteConversation(conversationId: string): Promise<void>;
+  getMe(): Promise<Account>;
+  updateAccountPrompt(defaultSystemPrompt: string | null): Promise<Account>;
+  updateConversationPrompt(conversationId: string, systemPrompt: string | null): Promise<void>;
 };
 
 export function createClient(options: ClientOptions): ApiClient {
@@ -81,6 +90,9 @@ export function createClient(options: ClientOptions): ApiClient {
     listConversations,
     getConversation,
     deleteConversation,
+    getMe,
+    updateAccountPrompt,
+    updateConversationPrompt,
   };
 
   async function login(body: LoginBody): Promise<AuthTokens> {
@@ -164,6 +176,45 @@ export function createClient(options: ClientOptions): ApiClient {
       conversationPath(conversationId),
       HTTP_DELETE,
       null,
+      JSON_MEDIA_TYPE,
+      true,
+    );
+    if (response.status === HTTP_NO_CONTENT) {
+      return;
+    }
+    throw await readApiError(response);
+  }
+
+  async function getMe(): Promise<Account> {
+    const response = await request(ME_PATH, HTTP_GET, null, JSON_MEDIA_TYPE, true);
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    return accountSchema.parse(await response.json());
+  }
+
+  async function updateAccountPrompt(defaultSystemPrompt: string | null): Promise<Account> {
+    const response = await request(
+      ME_PATH,
+      HTTP_PATCH,
+      accountPromptBodySchema.parse({ defaultSystemPrompt }),
+      JSON_MEDIA_TYPE,
+      true,
+    );
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    return accountSchema.parse(await response.json());
+  }
+
+  async function updateConversationPrompt(
+    conversationId: string,
+    systemPrompt: string | null,
+  ): Promise<void> {
+    const response = await request(
+      conversationPath(conversationId),
+      HTTP_PATCH,
+      conversationPromptBodySchema.parse({ systemPrompt }),
       JSON_MEDIA_TYPE,
       true,
     );

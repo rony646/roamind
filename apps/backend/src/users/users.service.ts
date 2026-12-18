@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CurrentUser } from '@roamind/shared';
+import type { Account, CurrentUser } from '@roamind/shared';
 import { eq } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service.js';
 import { users } from '../database/schema/index.js';
@@ -43,6 +43,11 @@ const currentUserColumns = {
   email: users.email,
 };
 
+const accountColumns = {
+  ...currentUserColumns,
+  defaultSystemPrompt: users.defaultSystemPrompt,
+};
+
 @Injectable()
 export class UsersService {
   constructor(private readonly database: DatabaseService) {}
@@ -55,6 +60,30 @@ export class UsersService {
       .limit(1);
 
     return user;
+  }
+
+  async findAccount(id: string): Promise<Account | undefined> {
+    const [account] = await this.database.client
+      .select(accountColumns)
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+
+    return account;
+  }
+
+  async findAccountPrompt(id: string): Promise<string | null> {
+    return (await this.findAccount(id))?.defaultSystemPrompt ?? null;
+  }
+
+  async updateAccountPrompt(id: string, prompt: string | null): Promise<Account | undefined> {
+    const [account] = await this.database.client
+      .update(users)
+      .set({ defaultSystemPrompt: prompt })
+      .where(eq(users.id, id))
+      .returning(accountColumns);
+
+    return account;
   }
 
   async findByEmail(email: string): Promise<UserRecord | undefined> {

@@ -28,6 +28,12 @@ const DONE_FRAME = `data: {"type":"done","conversationId":"${CONVERSATION_ID}","
 const UNAUTHORIZED_MESSAGE = 'Unauthorized';
 const INVALID_REFRESH_TOKEN_MESSAGE = 'Invalid refresh token';
 const NETWORK_FAILURE_MESSAGE = 'Network request failed';
+const USER_ID = '6f0b6c9a-1d2e-4f3a-8b7c-9d0e1f2a3b4c';
+const ACCOUNT_PROMPT = 'Answer in Portuguese.';
+const CONVERSATION_PROMPT = 'Act as an English teacher.';
+const BLANK_PROMPT = '  \n ';
+const HTTP_GET = 'GET';
+const HTTP_PATCH = 'PATCH';
 
 type StoredTokens = AuthTokens | null;
 
@@ -64,9 +70,11 @@ function createFetch(
   fetch: typeof fetch;
   requests: RecordedRequest[];
   signals: (AbortSignal | null)[];
+  methods: string[];
 } {
   const requests: RecordedRequest[] = [];
   const signals: (AbortSignal | null)[] = [];
+  const methods: string[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     const rawBody = init?.body;
@@ -78,9 +86,10 @@ function createFetch(
     const signal = init?.signal ?? null;
     requests.push(request);
     signals.push(signal);
+    methods.push(init?.method ?? HTTP_GET);
     return handler(request, signal);
   };
-  return { fetch: fetchImpl, requests, signals };
+  return { fetch: fetchImpl, requests, signals, methods };
 }
 
 function jsonResponse(body: unknown, status = HTTP_OK): Response {
@@ -383,5 +392,89 @@ describe('createClient', () => {
         body: null,
       },
     ]);
+  });
+
+  describe('prompts', () => {
+    const signedIn = () => createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const account = { id: USER_ID, email: EMAIL, defaultSystemPrompt: ACCOUNT_PROMPT };
+
+    it('reads the signed-in account with its prompt', async () => {
+      const { fetch, requests, methods } = createFetch(() => jsonResponse(account));
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(client.getMe()).resolves.toEqual(account);
+      expect(requests[0]?.url).toBe(`${BASE_URL}/users/me`);
+      expect(methods).toEqual([HTTP_GET]);
+    });
+
+    it('saves the account prompt trimmed', async () => {
+      const { fetch, requests, methods } = createFetch(() => jsonResponse(account));
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(client.updateAccountPrompt(`  ${ACCOUNT_PROMPT}  `)).resolves.toEqual(account);
+      expect(requests).toEqual([
+        {
+          url: `${BASE_URL}/users/me`,
+          authorization: `Bearer ${ACCESS_TOKEN}`,
+          body: { defaultSystemPrompt: ACCOUNT_PROMPT },
+        },
+      ]);
+      expect(methods).toEqual([HTTP_PATCH]);
+    });
+
+    it('sends a blank account prompt as null', async () => {
+      const cleared = { ...account, defaultSystemPrompt: null };
+      const { fetch, requests } = createFetch(() => jsonResponse(cleared));
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(client.updateAccountPrompt(BLANK_PROMPT)).resolves.toEqual(cleared);
+      expect(requests[0]?.body).toEqual({ defaultSystemPrompt: null });
+    });
+
+    it('saves a conversation prompt with an empty response', async () => {
+      const { fetch, requests, methods } = createFetch(
+        () => new Response(null, { status: HTTP_NO_CONTENT }),
+      );
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(
+        client.updateConversationPrompt(CONVERSATION_ID, CONVERSATION_PROMPT),
+      ).resolves.toBeUndefined();
+      expect(requests).toEqual([
+        {
+          url: `${BASE_URL}/conversations/${CONVERSATION_ID}`,
+          authorization: `Bearer ${ACCESS_TOKEN}`,
+          body: { systemPrompt: CONVERSATION_PROMPT },
+        },
+      ]);
+      expect(methods).toEqual([HTTP_PATCH]);
+    });
+
+    it('returns 404 when the conversation to update is missing', async () => {
+      const { fetch } = createFetch(() =>
+        jsonResponse({ message: NOT_FOUND_MESSAGE }, HTTP_NOT_FOUND),
+      );
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(client.updateConversationPrompt(CONVERSATION_ID, null)).rejects.toMatchObject({
+        status: HTTP_NOT_FOUND,
+        message: NOT_FOUND_MESSAGE,
+      });
+    });
+
+    it('opens a conversation with its prompt', async () => {
+      const detail = {
+        id: CONVERSATION_ID,
+        title: null,
+        model: MODEL,
+        updatedAt: NEWER_UPDATED_AT,
+        systemPrompt: CONVERSATION_PROMPT,
+        messages: [],
+      };
+      const { fetch } = createFetch(() => jsonResponse(detail));
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: signedIn() });
+
+      await expect(client.getConversation(CONVERSATION_ID)).resolves.toEqual(detail);
+    });
   });
 });
