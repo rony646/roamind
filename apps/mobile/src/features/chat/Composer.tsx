@@ -13,6 +13,7 @@ type ComposerProps = {
 
 export function Composer({ streaming, onSend, onStop }: ComposerProps) {
   const [draft, setDraft] = useState('');
+  const [sentCount, setSentCount] = useState(0);
   const canSend = draft.trim().length > 0;
   const active = streaming || canSend;
 
@@ -24,6 +25,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
     if (canSend) {
       onSend(draft);
       setDraft('');
+      setSentCount((count) => count + 1);
     }
   }
 
@@ -33,6 +35,8 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
       <View className="flex-row items-end gap-2 rounded-xl border border-line bg-surface p-2">
         <View className="flex-1">
           <TextInput
+            key={sentCount}
+            autoFocus={sentCount > 0}
             variant="bare"
             value={draft}
             onChangeText={setDraft}

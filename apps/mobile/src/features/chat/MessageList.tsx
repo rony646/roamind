@@ -1,10 +1,12 @@
-import { useRef } from 'react';
-import { ScrollView, type ScrollViewInstance } from 'react-native';
+import { ScrollView } from 'react-native';
 import { USER_ROLE } from '../../constants';
 import { AssistantMessage } from './AssistantMessage';
 import type { ChatMessage } from './chatReducer';
 import { MessageActions } from './MessageActions';
 import { UserMessage } from './UserMessage';
+import { useStickToBottom } from './useStickToBottom';
+
+const SCROLL_EVENT_THROTTLE_MS = 16;
 
 type MessageListProps = {
   messages: ChatMessage[];
@@ -21,7 +23,8 @@ export function MessageList({
   canRegenerate,
   onRegenerate,
 }: MessageListProps) {
-  const scroll = useRef<ScrollViewInstance>(null);
+  const sentCount = messages.filter((message) => message.role === USER_ROLE).length;
+  const { scroll, onScroll, onContentSizeChange } = useStickToBottom(sentCount);
 
   return (
     <ScrollView
@@ -29,7 +32,9 @@ export function MessageList({
       className="flex-1"
       contentContainerClassName="gap-3 px-4 pb-4 pt-2"
       keyboardDismissMode="interactive"
-      onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+      onScroll={onScroll}
+      scrollEventThrottle={SCROLL_EVENT_THROTTLE_MS}
+      onContentSizeChange={onContentSizeChange}
     >
       {messages.map((message, index) =>
         message.role === USER_ROLE ? (
