@@ -1,9 +1,15 @@
-import { TextInput as NativeTextInput, type TextInputProps as NativeProps } from 'react-native';
+import type { Ref } from 'react';
+import {
+  TextInput as NativeTextInput,
+  type TextInputInstance,
+  type TextInputProps as NativeProps,
+} from 'react-native';
 
 type TextInputVariant = 'field' | 'bare' | 'inline';
 
-type TextInputProps = NativeProps & {
+export type TextInputProps = NativeProps & {
   variant?: TextInputVariant;
+  ref?: Ref<TextInputInstance>;
 };
 
 const variantClassNames: Record<TextInputVariant, string> = {

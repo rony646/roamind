@@ -47,7 +47,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
           accessibilityState={{ disabled: !active }}
           disabled={!active}
           onPress={press}
-          className={`h-11 w-11 items-center justify-center rounded-xl active:opacity-80 ${active ? 'bg-accent' : 'bg-line'}`}
+          className={`h-11 w-11 items-center justify-center rounded-xl active:opacity-80 ${active ? (streaming ? 'bg-danger' : 'bg-accent') : 'bg-line'}`}
         >
           <Icon
             name={streaming ? 'stop' : 'arrow-up'}

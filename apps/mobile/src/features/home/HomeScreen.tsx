@@ -1,30 +1,16 @@
-import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { SCREEN_PADDING, TITLE } from '../../constants';
-import { LoginForm } from '../auth/LoginForm';
+import { View } from 'react-native';
+import { LoginScreen } from '../auth/LoginScreen';
+import { CHECKING, SIGNED_IN, useSession } from '../auth/useSession';
 import { ConversationsScreen } from '../conversations/ConversationsScreen';
 
 export function HomeScreen() {
-  const [signedIn, setSignedIn] = useState(false);
+  const session = useSession();
 
-  if (signedIn) {
-    return <ConversationsScreen />;
+  if (session.status === CHECKING) {
+    return <View className="flex-1 bg-background" />;
   }
-
-  return (
-    <SafeAreaView style={styles.screen}>
-      <Text style={styles.title}>{TITLE}</Text>
-      <LoginForm onSignedIn={() => setSignedIn(true)} />
-    </SafeAreaView>
-  );
+  if (session.status === SIGNED_IN) {
+    return <ConversationsScreen onSignedOut={session.signOut} />;
+  }
+  return <LoginScreen onSignedIn={session.signIn} />;
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  title: {
-    padding: SCREEN_PADDING,
-  },
-});

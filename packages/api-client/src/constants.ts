@@ -11,6 +11,7 @@ export const BEARER_SCHEME = 'Bearer';
 
 export const LOGIN_PATH = '/auth/login';
 export const REFRESH_PATH = '/auth/refresh';
+export const LOGOUT_PATH = '/auth/logout';
 export const CREATE_CONVERSATION_PATH = '/conversations/create';
 export const CONVERSATIONS_PATH = '/conversations';
 

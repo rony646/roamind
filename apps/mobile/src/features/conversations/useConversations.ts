@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { requireApiClient } from '../../api/client';
 import { errorMessage } from '../../api/errorMessage';
+import { isUnauthorized } from '../../api/isUnauthorized';
 import { newestFirst } from './newestFirst';
 
 export type Conversations = {
@@ -12,11 +13,22 @@ export type Conversations = {
   remove: (conversationId: string) => void;
 };
 
-export function useConversations(): Conversations {
+export function useConversations(onSignedOut: () => void): Conversations {
   const client = requireApiClient();
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fail = useCallback(
+    (caught: unknown) => {
+      if (isUnauthorized(caught)) {
+        onSignedOut();
+        return;
+      }
+      setError(errorMessage(caught));
+    },
+    [onSignedOut],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -27,8 +39,8 @@ export function useConversations(): Conversations {
           setLoaded(true);
           setError(null);
         })
-        .catch((caught: unknown) => setError(errorMessage(caught)));
-    }, [client]),
+        .catch(fail);
+    }, [client, fail]),
   );
 
   async function removeConversation(conversationId: string): Promise<void> {
@@ -37,7 +49,7 @@ export function useConversations(): Conversations {
       await client.deleteConversation(conversationId);
       setConversations((current) => current.filter((item) => item.id !== conversationId));
     } catch (caught) {
-      setError(errorMessage(caught));
+      fail(caught);
     }
   }
 

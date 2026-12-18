@@ -9,6 +9,9 @@ import {
   DELETE_CONVERSATION_TITLE,
   DELETE_LABEL,
   NEW_CONVERSATION_ID,
+  SIGN_OUT_LABEL,
+  SIGN_OUT_MESSAGE,
+  SIGN_OUT_TITLE,
 } from '../../constants';
 import { ConversationList } from './ConversationList';
 import { ConversationsHeader } from './ConversationsHeader';
@@ -19,8 +22,12 @@ import { useConversations } from './useConversations';
 const ALERT_CANCEL = 'cancel' as const;
 const ALERT_DESTRUCTIVE = 'destructive' as const;
 
-export function ConversationsScreen() {
-  const { conversations, loaded, error, remove } = useConversations();
+type ConversationsScreenProps = {
+  onSignedOut: () => void;
+};
+
+export function ConversationsScreen({ onSignedOut }: ConversationsScreenProps) {
+  const { conversations, loaded, error, remove } = useConversations(onSignedOut);
   const router = useRouter();
   const [query, setQuery] = useState('');
 
@@ -39,11 +46,18 @@ export function ConversationsScreen() {
     ]);
   }
 
+  function confirmSignOut(): void {
+    Alert.alert(SIGN_OUT_TITLE, SIGN_OUT_MESSAGE, [
+      { text: CANCEL_LABEL, style: ALERT_CANCEL },
+      { text: SIGN_OUT_LABEL, style: ALERT_DESTRUCTIVE, onPress: onSignedOut },
+    ]);
+  }
+
   const empty = loaded && conversations.length === 0;
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ConversationsHeader onNewChat={startNewChat} />
+      <ConversationsHeader onNewChat={startNewChat} onSignOut={confirmSignOut} />
       {error ? <Text className="px-4 pb-2 text-meta text-muted">{error}</Text> : null}
       {empty ? <EmptyConversations onNewChat={startNewChat} /> : null}
       {loaded && !empty ? (
