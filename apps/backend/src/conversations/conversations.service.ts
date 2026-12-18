@@ -12,6 +12,7 @@ import { DatabaseService } from '../database/database.service.js';
 import { conversations } from '../database/schema/conversations.js';
 import { messages } from '../database/schema/messages.js';
 import { LLM_PROVIDER, type LLMMessage, type LLMProvider } from '../llm/llm-provider.js';
+import { UsersService } from '../users/users.service.js';
 import { cleanTitle, titleExchange, titleMessages } from './conversation-title.js';
 import {
   ASSISTANT_FAILED_MESSAGE,
@@ -26,12 +27,18 @@ import {
   TITLE_TIMEOUT_MS,
   UNEXPECTED_MESSAGE_ROLE_MESSAGE,
 } from './conversations.constants.js';
+import { chooseSystemPrompt, withSystemPrompt } from './system-prompt.js';
 
 const conversationColumns = {
   id: conversations.id,
   title: conversations.title,
   model: conversations.model,
   updatedAt: conversations.updatedAt,
+};
+
+const ownedConversationColumns = {
+  ...conversationColumns,
+  systemPrompt: conversations.systemPrompt,
 };
 
 const messageColumns = {
@@ -71,6 +78,10 @@ type ConversationRow = {
   updatedAt: Date | string;
 };
 
+type OwnedConversationRow = ConversationRow & {
+  systemPrompt: string | null;
+};
+
 type MessageRow = {
   id: string;
   role: string;
@@ -88,6 +99,7 @@ export class ConversationsService {
     private readonly database: DatabaseService,
     private readonly config: ConfigService<Env, true>,
     @Inject(LLM_PROVIDER) private readonly llm: LLMProvider,
+    private readonly users: UsersService,
   ) {}
 
   async list(userId: string): Promise<ConversationListItem[]> {
@@ -106,8 +118,25 @@ export class ConversationsService {
 
     return {
       ...toListItem(conversation),
+      systemPrompt: conversation.systemPrompt,
       messages: storedMessages,
     };
+  }
+
+  async updatePrompt(
+    userId: string,
+    conversationId: string,
+    systemPrompt: string | null,
+  ): Promise<void> {
+    const [updated] = await this.database.client
+      .update(conversations)
+      .set({ systemPrompt })
+      .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
+      .returning({ id: conversations.id });
+
+    if (!updated) {
+      throw new NotFoundException(CONVERSATION_NOT_FOUND_MESSAGE);
+    }
   }
 
   async remove(userId: string, conversationId: string): Promise<void> {
@@ -127,10 +156,11 @@ export class ConversationsService {
     const userMessage: LLMMessage = { role: MESSAGE_ROLE_USER, content };
     await this.insertMessage(conversation.id, userMessage, null);
     yield { type: 'start', conversationId: conversation.id };
+    const prompt = await this.systemPrompt(userId, null);
 
     yield* this.streamReply({
       conversationId: conversation.id,
-      history: [userMessage],
+      history: withSystemPrompt([userMessage], prompt),
       model,
       signal,
       replacedMessageId: null,
@@ -149,10 +179,14 @@ export class ConversationsService {
     const userMessage: LLMMessage = { role: MESSAGE_ROLE_USER, content };
     await this.insertMessage(conversationId, userMessage, null);
     const rows = await this.listHistory(conversationId);
+    const prompt = await this.systemPrompt(userId, conversation.systemPrompt);
 
     yield* this.streamReply({
       conversationId,
-      history: rows.map((row) => toLlmMessage(row)),
+      history: withSystemPrompt(
+        rows.map((row) => toLlmMessage(row)),
+        prompt,
+      ),
       model,
       signal,
       replacedMessageId: null,
@@ -168,14 +202,22 @@ export class ConversationsService {
     const conversation = await this.findOwnedConversation(userId, conversationId);
     const model = this.model();
     const plan = planRegeneration(await this.listHistory(conversationId));
+    const prompt = await this.systemPrompt(userId, conversation.systemPrompt);
 
     yield* this.streamReply({
       ...plan,
+      history: withSystemPrompt(plan.history, prompt),
       conversationId,
       model,
       signal,
       needsTitle: conversation.title === null,
     });
+  }
+
+  private async systemPrompt(userId: string, conversationPrompt: string | null): Promise<string> {
+    return (
+      conversationPrompt ?? chooseSystemPrompt(null, await this.users.findAccountPrompt(userId))
+    );
   }
 
   private model(): string {
@@ -185,9 +227,9 @@ export class ConversationsService {
   private async findOwnedConversation(
     userId: string,
     conversationId: string,
-  ): Promise<ConversationRow> {
+  ): Promise<OwnedConversationRow> {
     const [conversation] = await this.database.client
-      .select(conversationColumns)
+      .select(ownedConversationColumns)
       .from(conversations)
       .where(and(eq(conversations.id, conversationId), eq(conversations.userId, userId)))
       .limit(1);

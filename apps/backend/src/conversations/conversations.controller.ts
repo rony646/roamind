@@ -7,10 +7,12 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Res,
 } from '@nestjs/common';
 import {
+  conversationPromptBodySchema,
   messageBodySchema,
   type ConversationDetail,
   type ConversationListItem,
@@ -24,6 +26,8 @@ import { ZodValidationPipe } from '../auth/zod-validation.pipe.js';
 import { CONVERSATION_NOT_FOUND_MESSAGE } from './conversations.constants.js';
 import { ConversationsService } from './conversations.service.js';
 import { requestSignal, writeEvents } from './conversations.sse.js';
+
+type ConversationPromptUpdate = z.output<typeof conversationPromptBodySchema>;
 
 @Controller('conversations')
 export class ConversationsController {
@@ -40,6 +44,20 @@ export class ConversationsController {
     @Param('id') conversationId: string,
   ): Promise<ConversationDetail> {
     return this.conversations.open(user.id, parseConversationId(conversationId));
+  }
+
+  @Patch(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  updatePrompt(
+    @CurrentUserParam() user: CurrentUser,
+    @Param('id') conversationId: string,
+    @Body(new ZodValidationPipe(conversationPromptBodySchema)) body: ConversationPromptUpdate,
+  ): Promise<void> {
+    return this.conversations.updatePrompt(
+      user.id,
+      parseConversationId(conversationId),
+      body.systemPrompt,
+    );
   }
 
   @Delete(':id')

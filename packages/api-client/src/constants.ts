@@ -1,6 +1,7 @@
 export const HTTP_GET = 'GET';
 export const HTTP_POST = 'POST';
 export const HTTP_DELETE = 'DELETE';
+export const HTTP_PATCH = 'PATCH';
 export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_NO_CONTENT = 204;
 
@@ -12,6 +13,7 @@ export const BEARER_SCHEME = 'Bearer';
 export const LOGIN_PATH = '/auth/login';
 export const REFRESH_PATH = '/auth/refresh';
 export const LOGOUT_PATH = '/auth/logout';
+export const ME_PATH = '/users/me';
 export const CREATE_CONVERSATION_PATH = '/conversations/create';
 export const CONVERSATIONS_PATH = '/conversations';
 

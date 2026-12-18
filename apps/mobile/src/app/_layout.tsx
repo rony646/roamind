@@ -5,13 +5,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../api/client';
 import { MISSING_API_URL_MESSAGE } from '../constants';
+import { SessionProvider } from '../features/auth/SessionProvider';
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView className="flex-1">
       <SafeAreaProvider>
         {apiClient ? (
-          <Stack screenOptions={{ headerShown: false }} />
+          <SessionProvider>
+            <Stack screenOptions={{ headerShown: false }} />
+          </SessionProvider>
         ) : (
           <SafeAreaView className="flex-1 p-4">
             <Text>{MISSING_API_URL_MESSAGE}</Text>

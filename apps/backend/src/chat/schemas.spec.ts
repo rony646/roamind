@@ -1,5 +1,7 @@
 import {
   MAX_MESSAGE_LENGTH,
+  MAX_SYSTEM_PROMPT_LENGTH,
+  conversationPromptBodySchema,
   conversationDetailSchema,
   messageBodySchema,
   messageSchema,
@@ -51,6 +53,7 @@ describe('chat schemas', () => {
       title: null,
       model: 'deepseek',
       updatedAt: CREATED_AT,
+      systemPrompt: null,
       messages: [message],
     });
 
@@ -79,5 +82,33 @@ describe('chat schemas', () => {
 
   it('rejects an event with an unknown type', () => {
     expect(streamEventSchema.safeParse({ type: 'delta', content: CONTENT }).success).toBe(false);
+  });
+});
+
+describe('prompt schemas', () => {
+  const PROMPT = 'Answer in Portuguese.';
+
+  it('trims the prompt', () => {
+    expect(conversationPromptBodySchema.parse({ systemPrompt: `  ${PROMPT}\n` })).toEqual({
+      systemPrompt: PROMPT,
+    });
+  });
+
+  it('stores an empty or blank prompt as null', () => {
+    expect(conversationPromptBodySchema.parse({ systemPrompt: '' })).toEqual({
+      systemPrompt: null,
+    });
+    expect(conversationPromptBodySchema.parse({ systemPrompt: WHITESPACE_CONTENT })).toEqual({
+      systemPrompt: null,
+    });
+    expect(conversationPromptBodySchema.parse({ systemPrompt: null })).toEqual({
+      systemPrompt: null,
+    });
+  });
+
+  it('rejects a prompt over the limit', () => {
+    const tooLong = 'x'.repeat(MAX_SYSTEM_PROMPT_LENGTH + 1);
+
+    expect(conversationPromptBodySchema.safeParse({ systemPrompt: tooLong }).success).toBe(false);
   });
 });

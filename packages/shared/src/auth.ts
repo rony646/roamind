@@ -35,8 +35,13 @@ export const currentUserSchema = z.object({
   email: emailSchema,
 });
 
+export const accountSchema = currentUserSchema.extend({
+  defaultSystemPrompt: z.string().nullable(),
+});
+
 export type RegisterBody = z.infer<typeof registerBodySchema>;
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type AuthTokens = z.infer<typeof authTokensSchema>;
 export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
 export type CurrentUser = z.infer<typeof currentUserSchema>;
+export type Account = z.infer<typeof accountSchema>;

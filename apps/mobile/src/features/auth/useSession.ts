@@ -1,38 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { requireApiClient } from '../../api/client';
+import { useContext } from 'react';
+import { SessionContext } from './SessionContext';
+import type { Session } from './useSessionState';
 
-export const CHECKING = 'checking';
-export const SIGNED_IN = 'signedIn';
-export const SIGNED_OUT = 'signedOut';
-
-function ignoreLogoutFailure(): void {
-  return;
-}
-
-export type SessionStatus = typeof CHECKING | typeof SIGNED_IN | typeof SIGNED_OUT;
-
-export type Session = {
-  status: SessionStatus;
-  signIn: () => void;
-  signOut: () => void;
-};
+const MISSING_PROVIDER_MESSAGE = 'useSession must be used inside SessionProvider';
 
 export function useSession(): Session {
-  const client = requireApiClient();
-  const [status, setStatus] = useState<SessionStatus>(CHECKING);
-
-  useEffect(() => {
-    client
-      .hasSession()
-      .then((signedIn) => setStatus(signedIn ? SIGNED_IN : SIGNED_OUT))
-      .catch(() => setStatus(SIGNED_OUT));
-  }, [client]);
-
-  const signIn = useCallback(() => setStatus(SIGNED_IN), []);
-  const signOut = useCallback(() => {
-    setStatus(SIGNED_OUT);
-    client.logout().catch(ignoreLogoutFailure);
-  }, [client]);
-
-  return { status, signIn, signOut };
+  const session = useContext(SessionContext);
+  if (!session) {
+    throw new Error(MISSING_PROVIDER_MESSAGE);
+  }
+  return session;
 }

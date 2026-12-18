@@ -8,13 +8,16 @@ import type { DatabaseService } from '../database/database.service.js';
 import { conversations } from '../database/schema/conversations.js';
 import { messages } from '../database/schema/messages.js';
 import type { LLMMessage, LLMProvider } from '../llm/llm-provider.js';
+import type { UsersService } from '../users/users.service.js';
 import {
   ASSISTANT_FAILED_MESSAGE,
   MESSAGE_ROLE_ASSISTANT,
+  MESSAGE_ROLE_SYSTEM,
   MESSAGE_ROLE_USER,
 } from './conversations.constants.js';
 import { titleMessages } from './conversation-title.js';
 import { ConversationsService } from './conversations.service.js';
+import { ROAMIND_SYSTEM_PROMPT } from './system-prompt.js';
 
 const USER_ID = '6f0b6c9a-1d2e-4f3a-8b7c-9d0e1f2a3b4c';
 const OTHER_USER_ID = '7a1c7d0b-2e3f-4051-9c8d-0e1f2a3b4c5d';
@@ -38,6 +41,9 @@ const EXISTING_TITLE = 'Existing title';
 const NEWER_UPDATED_AT = '2026-12-01T16:00:00.000Z';
 const OLDER_UPDATED_AT = '2026-12-01T15:00:00.000Z';
 const OLDER_CONVERSATION_ID = 'be5a1b4f-6273-4485-d021-4c5d6e7f8091';
+const CONVERSATION_PROMPT = 'Act as an English teacher.';
+const ACCOUNT_PROMPT = 'Answer in Portuguese.';
+const ROAMIND_MESSAGE: LLMMessage = { role: MESSAGE_ROLE_SYSTEM, content: ROAMIND_SYSTEM_PROMPT };
 
 type StoredRow = Record<string, unknown>;
 
@@ -48,6 +54,7 @@ type ConversationRow = {
   title: string | null;
   model: string;
   updatedAt: string;
+  systemPrompt?: string | null;
 };
 
 type MessageRow = {
@@ -67,6 +74,7 @@ function createService(options?: {
   detailMessages?: MessageRow[];
   stream?: () => AsyncGenerator<string>;
   complete?: LLMProvider['complete'];
+  accountPrompt?: string | null;
 }) {
   const inserts: StoredRow[] = [];
   const updates: StoredRow[] = [];
@@ -121,7 +129,10 @@ function createService(options?: {
     selected = fields;
     return { from: () => ({ where }) };
   });
-  const updateWhere = vi.fn(() => Promise.resolve(undefined));
+  const updateReturning = vi.fn(() => Promise.resolve(owned ? [{ id: CONVERSATION_ID }] : []));
+  const updateWhere = vi.fn(() =>
+    Object.assign(Promise.resolve(undefined), { returning: updateReturning }),
+  );
   const set = vi.fn((row: StoredRow) => {
     updates.push(row);
     return { where: updateWhere };
@@ -146,13 +157,27 @@ function createService(options?: {
     options?.complete ?? (() => new Promise<string>(() => undefined)),
   );
 
+  const findAccountPrompt = vi.fn(() => Promise.resolve(options?.accountPrompt ?? null));
+
   const service = new ConversationsService(
     { client: { insert, select, update, delete: remove } } as unknown as DatabaseService,
     { get: () => MODEL } as unknown as ConfigService<Env, true>,
     { stream, complete } as unknown as LLMProvider,
+    { findAccountPrompt } as unknown as UsersService,
   );
 
-  return { service, inserts, updates, stream, complete, where, orderBy, remove, deleteWhere };
+  return {
+    service,
+    inserts,
+    updates,
+    stream,
+    complete,
+    where,
+    orderBy,
+    remove,
+    deleteWhere,
+    findAccountPrompt,
+  };
 }
 
 function stopBeforeFirstToken(controller: AbortController): () => AsyncGenerator<string> {
@@ -205,7 +230,10 @@ describe('ConversationsService', () => {
       },
     ]);
     expect(updates).toHaveLength(1);
-    expect(stream).toHaveBeenCalledWith([{ role: MESSAGE_ROLE_USER, content: CONTENT }], signal);
+    expect(stream).toHaveBeenCalledWith(
+      [ROAMIND_MESSAGE, { role: MESSAGE_ROLE_USER, content: CONTENT }],
+      signal,
+    );
   });
 
   it('sends earlier messages to the provider on a follow-up', async () => {
@@ -220,7 +248,7 @@ describe('ConversationsService', () => {
     const events = await collect(service.send(USER_ID, CONVERSATION_ID, CONTENT, signal));
 
     expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
-    expect(stream).toHaveBeenCalledWith(history, signal);
+    expect(stream).toHaveBeenCalledWith([ROAMIND_MESSAGE, ...history], signal);
     expect(inserts).toEqual([
       {
         conversationId: CONVERSATION_ID,
@@ -332,12 +360,13 @@ describe('ConversationsService', () => {
     expect(orderBy).toHaveBeenCalledWith(desc(conversations.updatedAt));
   });
 
-  it('opens a conversation with its messages in creation order', async () => {
+  it('opens a conversation with its prompt and its messages in creation order', async () => {
     const conversation = {
       id: CONVERSATION_ID,
       title: null,
       model: MODEL,
       updatedAt: NEWER_UPDATED_AT,
+      systemPrompt: CONVERSATION_PROMPT,
     };
     const storedMessages = [
       {
@@ -391,6 +420,85 @@ describe('ConversationsService', () => {
     );
   });
 
+  describe('system prompt', () => {
+    const conversationWith = (systemPrompt: string | null): ConversationRow => ({
+      id: CONVERSATION_ID,
+      title: EXISTING_TITLE,
+      model: MODEL,
+      updatedAt: NEWER_UPDATED_AT,
+      systemPrompt,
+    });
+    const userTurn: LLMMessage = { role: MESSAGE_ROLE_USER, content: CONTENT };
+
+    it('uses the conversation prompt over the account prompt', async () => {
+      const { service, stream, findAccountPrompt } = createService({
+        conversationRows: [conversationWith(CONVERSATION_PROMPT)],
+        history: [userTurn],
+        accountPrompt: ACCOUNT_PROMPT,
+      });
+      const signal = new AbortController().signal;
+
+      await collect(service.send(USER_ID, CONVERSATION_ID, CONTENT, signal));
+
+      expect(stream).toHaveBeenCalledWith(
+        [{ role: MESSAGE_ROLE_SYSTEM, content: CONVERSATION_PROMPT }, userTurn],
+        signal,
+      );
+      expect(findAccountPrompt).not.toHaveBeenCalled();
+    });
+
+    it('uses the account prompt when the conversation has none', async () => {
+      const { service, stream, findAccountPrompt } = createService({
+        conversationRows: [conversationWith(null)],
+        history: [userTurn],
+        accountPrompt: ACCOUNT_PROMPT,
+      });
+      const signal = new AbortController().signal;
+
+      await collect(service.send(USER_ID, CONVERSATION_ID, CONTENT, signal));
+
+      expect(findAccountPrompt).toHaveBeenCalledWith(USER_ID);
+      expect(stream).toHaveBeenCalledWith(
+        [{ role: MESSAGE_ROLE_SYSTEM, content: ACCOUNT_PROMPT }, userTurn],
+        signal,
+      );
+    });
+
+    it('uses the Roamind prompt when neither is set and never saves a system row', async () => {
+      const { service, stream, inserts } = createService();
+      const signal = new AbortController().signal;
+
+      await collect(service.create(USER_ID, CONTENT, signal));
+
+      expect(stream).toHaveBeenCalledWith([ROAMIND_MESSAGE, userTurn], signal);
+      expect(inserts.some((row) => row.role === MESSAGE_ROLE_SYSTEM)).toBe(false);
+    });
+
+    it('saves the conversation prompt', async () => {
+      const { service, updates } = createService();
+
+      await service.updatePrompt(USER_ID, CONVERSATION_ID, CONVERSATION_PROMPT);
+
+      expect(updates).toEqual([{ systemPrompt: CONVERSATION_PROMPT }]);
+    });
+
+    it('clears the conversation prompt with null', async () => {
+      const { service, updates } = createService();
+
+      await service.updatePrompt(USER_ID, CONVERSATION_ID, null);
+
+      expect(updates).toEqual([{ systemPrompt: null }]);
+    });
+
+    it('returns 404 when updating another user conversation', async () => {
+      const { service } = createService({ owned: false });
+
+      await expect(
+        service.updatePrompt(OTHER_USER_ID, CONVERSATION_ID, CONVERSATION_PROMPT),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('regenerate', () => {
     const question: HistoryRow = { id: USER_MESSAGE_ID, role: MESSAGE_ROLE_USER, content: CONTENT };
     const oldReply: HistoryRow = {
@@ -415,7 +523,10 @@ describe('ConversationsService', () => {
       const events = await collect(service.regenerate(USER_ID, CONVERSATION_ID, signal));
 
       expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
-      expect(stream).toHaveBeenCalledWith([{ role: MESSAGE_ROLE_USER, content: CONTENT }], signal);
+      expect(stream).toHaveBeenCalledWith(
+        [ROAMIND_MESSAGE, { role: MESSAGE_ROLE_USER, content: CONTENT }],
+        signal,
+      );
       expect(inserts).toEqual([newReply]);
       expect(remove).toHaveBeenCalledWith(messages);
       expect(deleteWhere).toHaveBeenCalledWith(eq(messages.id, OLD_REPLY_ID));
@@ -438,6 +549,7 @@ describe('ConversationsService', () => {
       expect(events.map((event) => event.type)).toEqual(['token', 'token', 'done']);
       expect(stream).toHaveBeenCalledWith(
         [
+          ROAMIND_MESSAGE,
           { role: MESSAGE_ROLE_USER, content: CONTENT },
           { role: MESSAGE_ROLE_ASSISTANT, content: OLD_REPLY },
           { role: MESSAGE_ROLE_USER, content: LATER_QUESTION },
