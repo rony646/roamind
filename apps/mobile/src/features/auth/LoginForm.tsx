@@ -1,14 +1,9 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  EMAIL_LABEL,
-  ERROR_COLOR,
-  FIELD_BORDER_COLOR,
-  FIELD_GAP,
-  LOGGING_IN_LABEL,
-  LOGIN_LABEL,
-  PASSWORD_LABEL,
-  SCREEN_PADDING,
-} from '../../constants';
+import { useRef } from 'react';
+import { Text, View, type TextInputInstance } from 'react-native';
+import { Button } from '../../components/ui/Button';
+import { IconField } from '../../components/ui/IconField';
+import { EMAIL_LABEL, LOGGING_IN_LABEL, LOGIN_LABEL } from '../../constants';
+import { PasswordField } from './PasswordField';
 import { useLogin } from './useLogin';
 
 type LoginFormProps = {
@@ -17,52 +12,44 @@ type LoginFormProps = {
 
 export function LoginForm({ onSignedIn }: LoginFormProps) {
   const form = useLogin(onSignedIn);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   return (
-    <View style={styles.form}>
-      <TextInput
+    <View className="w-full gap-3">
+      <IconField
+        icon="email-outline"
         value={form.email}
         onChangeText={form.setEmail}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
+        onSubmitEditing={() => passwordRef.current?.focus()}
         placeholder={EMAIL_LABEL}
-        style={styles.field}
-      />
-      <TextInput
-        value={form.password}
-        onChangeText={form.setPassword}
+        accessibilityLabel={EMAIL_LABEL}
         autoCapitalize="none"
         autoCorrect={false}
-        secureTextEntry
-        placeholder={PASSWORD_LABEL}
-        style={styles.field}
+        autoComplete="email"
+        textContentType="emailAddress"
+        keyboardType="email-address"
+        returnKeyType="next"
+        submitBehavior="submit"
       />
-      {form.error ? <Text style={styles.error}>{form.error}</Text> : null}
-      <Pressable disabled={form.submitting} onPress={form.login} style={styles.button}>
-        <Text>{form.submitting ? LOGGING_IN_LABEL : LOGIN_LABEL}</Text>
-      </Pressable>
+      <PasswordField
+        ref={passwordRef}
+        value={form.password}
+        onChange={form.setPassword}
+        onSubmit={form.login}
+      />
+      {form.error ? (
+        <Text accessibilityRole="alert" className="text-meta text-muted">
+          {form.error}
+        </Text>
+      ) : null}
+      <View className="pt-2">
+        <Button
+          label={form.submitting ? LOGGING_IN_LABEL : LOGIN_LABEL}
+          variant="primary"
+          disabled={!form.canSubmit}
+          onPress={form.login}
+        />
+      </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  form: {
-    gap: FIELD_GAP,
-    padding: SCREEN_PADDING,
-  },
-  field: {
-    borderColor: FIELD_BORDER_COLOR,
-    borderWidth: 1,
-    padding: FIELD_GAP,
-  },
-  button: {
-    alignItems: 'center',
-    borderColor: FIELD_BORDER_COLOR,
-    borderWidth: 1,
-    padding: FIELD_GAP,
-  },
-  error: {
-    color: ERROR_COLOR,
-  },
-});

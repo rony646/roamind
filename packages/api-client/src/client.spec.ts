@@ -27,6 +27,7 @@ const TOKEN_SUFFIX = 'tent":"Hi"}\n\n';
 const DONE_FRAME = `data: {"type":"done","conversationId":"${CONVERSATION_ID}","messageId":"${MESSAGE_ID}"}\n\n`;
 const UNAUTHORIZED_MESSAGE = 'Unauthorized';
 const INVALID_REFRESH_TOKEN_MESSAGE = 'Invalid refresh token';
+const NETWORK_FAILURE_MESSAGE = 'Network request failed';
 
 type StoredTokens = AuthTokens | null;
 
@@ -152,6 +153,46 @@ describe('createClient', () => {
         body: { email: EMAIL, password: PASSWORD },
       },
     ]);
+  });
+
+  it('has a session only while a refresh token is stored', async () => {
+    const { fetch, requests } = createFetch(() => jsonResponse({}));
+    const signedOut = createClient({ baseUrl: BASE_URL, fetch, tokenStore: createStore() });
+    const signedIn = createClient({
+      baseUrl: BASE_URL,
+      fetch,
+      tokenStore: createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN }),
+    });
+
+    await expect(signedOut.hasSession()).resolves.toBe(false);
+    await expect(signedIn.hasSession()).resolves.toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it('revokes the refresh token and clears the store on logout', async () => {
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch, requests } = createFetch(() => new Response(null, { status: HTTP_NO_CONTENT }));
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await client.logout();
+
+    expect(requests).toEqual([
+      {
+        url: `${BASE_URL}/auth/logout`,
+        authorization: null,
+        body: { refreshToken: REFRESH_TOKEN },
+      },
+    ]);
+    expect(store.tokens).toBeNull();
+  });
+
+  it('clears the store on logout even when the server cannot be reached', async () => {
+    const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    const { fetch } = createFetch(() => Promise.reject(new TypeError(NETWORK_FAILURE_MESSAGE)));
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(client.logout()).rejects.toThrow(NETWORK_FAILURE_MESSAGE);
+    expect(store.tokens).toBeNull();
   });
 
   it('refreshes once and retries a private call after a 401', async () => {

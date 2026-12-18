@@ -14,13 +14,13 @@ The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A 
 | muted      | `#9B9B96` | Secondary text, placeholders                       |
 | line       | `#2A2B30` | Hairline dividers                                  |
 | accent     | `#3D6E5D` | Send, the active list row, the streaming indicator |
-| danger     | `#93000A` | The swipe-to-delete action only                    |
+| danger     | `#93000A` | Swipe-to-delete and the sign-out button            |
 
 The accent appears only in those three places. User bubbles, body text, borders, and icons do not use it.
 
 The Stitch HTML uses background `#121316` and several greens (`#3d6e5d`, `#486e5e`, `#688f7f`). The background token stays `#0C0D0F`. The accent is the single green `#3D6E5D`, the fill of the stop control in the chat print, for every accent use.
 
-Not pure black. Not a second highlight color. Danger is not a highlight: it shows only behind a row being swiped away, the red of the list print's Delete action.
+Not pure black. Not a second highlight color. Danger is not a highlight: it marks only destructive actions, the swipe-to-delete action and the sign-out button.
 
 ## Type
 

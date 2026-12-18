@@ -25,6 +25,7 @@ import {
   INVALID_CONVERSATION_LIST_MESSAGE,
   JSON_MEDIA_TYPE,
   LOGIN_PATH,
+  LOGOUT_PATH,
   messagesPath,
   MISSING_REFRESH_TOKEN_MESSAGE,
   REFRESH_PATH,
@@ -52,6 +53,8 @@ export type ClientOptions = {
 
 export type ApiClient = {
   login(body: LoginBody): Promise<AuthTokens>;
+  hasSession(): Promise<boolean>;
+  logout(): Promise<void>;
   createConversation(content: string, signal?: AbortSignal): AsyncIterable<StreamEvent>;
   sendMessage(
     conversationId: string,
@@ -70,6 +73,8 @@ export function createClient(options: ClientOptions): ApiClient {
 
   return {
     login,
+    hasSession,
+    logout,
     createConversation,
     sendMessage,
     regenerate,
@@ -92,6 +97,22 @@ export function createClient(options: ClientOptions): ApiClient {
     const tokens = authTokensSchema.parse(await response.json());
     await options.tokenStore.setTokens(tokens);
     return tokens;
+  }
+
+  async function hasSession(): Promise<boolean> {
+    return (await options.tokenStore.getRefreshToken()) !== null;
+  }
+
+  async function logout(): Promise<void> {
+    const refreshToken = await options.tokenStore.getRefreshToken();
+    await options.tokenStore.clear();
+    if (refreshToken) {
+      await options.fetch(url(LOGOUT_PATH), {
+        method: HTTP_POST,
+        headers: requestHeaders(JSON_MEDIA_TYPE, null),
+        body: JSON.stringify(refreshTokenBodySchema.parse({ refreshToken })),
+      });
+    }
   }
 
   async function* createConversation(
