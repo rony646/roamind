@@ -17,7 +17,7 @@ export type Session = {
   signOut: () => void;
 };
 
-export function useSession(): Session {
+export function useSessionState(): Session {
   const client = requireApiClient();
   const [status, setStatus] = useState<SessionStatus>(CHECKING);
 

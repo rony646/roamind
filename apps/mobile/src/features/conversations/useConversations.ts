@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { requireApiClient } from '../../api/client';
 import { errorMessage } from '../../api/errorMessage';
 import { isUnauthorized } from '../../api/isUnauthorized';
+import { useSession } from '../auth/useSession';
 import { newestFirst } from './newestFirst';
 
 export type Conversations = {
@@ -13,8 +14,9 @@ export type Conversations = {
   remove: (conversationId: string) => void;
 };
 
-export function useConversations(onSignedOut: () => void): Conversations {
+export function useConversations(): Conversations {
   const client = requireApiClient();
+  const { signOut } = useSession();
   const [conversations, setConversations] = useState<ConversationListItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,12 +24,12 @@ export function useConversations(onSignedOut: () => void): Conversations {
   const fail = useCallback(
     (caught: unknown) => {
       if (isUnauthorized(caught)) {
-        onSignedOut();
+        signOut();
         return;
       }
       setError(errorMessage(caught));
     },
-    [onSignedOut],
+    [signOut],
   );
 
   useFocusEffect(

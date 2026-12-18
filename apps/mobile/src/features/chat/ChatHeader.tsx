@@ -7,11 +7,20 @@ import {
   CHAT_ROUTE,
   NEW_CHAT_LABEL,
   NEW_CONVERSATION_ID,
+  SIGN_OUT_LABEL,
   TITLE,
 } from '../../constants';
+import { useConfirmSignOut } from '../auth/useConfirmSignOut';
 
 export function ChatHeader() {
   const router = useRouter();
+  const confirmSignOut = useConfirmSignOut(leaveChat);
+
+  function leaveChat(): void {
+    if (router.canDismiss()) {
+      router.dismissAll();
+    }
+  }
 
   function startNewConversation(): void {
     router.replace({ pathname: CHAT_ROUTE, params: { id: NEW_CONVERSATION_ID } });
@@ -24,11 +33,19 @@ export function ChatHeader() {
         <Logo />
         <Text className="text-body font-semibold tracking-tight text-text">{TITLE}</Text>
       </View>
-      <IconButton
-        icon="square-edit-outline"
-        label={NEW_CHAT_LABEL}
-        onPress={startNewConversation}
-      />
+      <View className="flex-row items-center">
+        <IconButton
+          icon="square-edit-outline"
+          label={NEW_CHAT_LABEL}
+          onPress={startNewConversation}
+        />
+        <IconButton
+          icon="logout"
+          label={SIGN_OUT_LABEL}
+          variant="danger"
+          onPress={confirmSignOut}
+        />
+      </View>
     </View>
   );
 }
