@@ -1,6 +1,7 @@
 import { ScrollView, Text, View } from 'react-native';
 import { COPIED_LABEL, COPY_LABEL } from '../../constants';
 import { ActionChip } from './ActionChip';
+import { HighlightedCode } from './HighlightedCode';
 import { Icon } from './Icon';
 import { useCopyToClipboard } from './useCopyToClipboard';
 
@@ -26,9 +27,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
         />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="p-3">
-        <Text selectable className="font-mono text-meta leading-5 text-text">
-          {code}
-        </Text>
+        <HighlightedCode code={code} language={language} />
       </ScrollView>
     </View>
   );
