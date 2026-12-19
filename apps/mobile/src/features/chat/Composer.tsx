@@ -3,7 +3,11 @@ import { Pressable, View } from 'react-native';
 import { Icon } from '../../components/ui/Icon';
 import { TextInput } from '../../components/ui/TextInput';
 import { MESSAGE_LABEL, SEND_LABEL, STOP_LABEL } from '../../constants';
+import { COLORS } from '../../theme/colors';
 import { ComposingPill } from './ComposingPill';
+
+const GLOW_RADIUS = 12;
+const FOCUS_GLOW = { boxShadow: `0 0 ${GLOW_RADIUS}px ${COLORS.accent}` };
 
 type ComposerProps = {
   streaming: boolean;
@@ -13,8 +17,11 @@ type ComposerProps = {
 
 export function Composer({ streaming, onSend, onStop }: ComposerProps) {
   const [draft, setDraft] = useState('');
+  const [sentCount, setSentCount] = useState(0);
+  const [focused, setFocused] = useState(false);
   const canSend = draft.trim().length > 0;
   const active = streaming || canSend;
+  const highlighted = focused && !streaming;
 
   function press(): void {
     if (streaming) {
@@ -24,18 +31,26 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
     if (canSend) {
       onSend(draft);
       setDraft('');
+      setSentCount((count) => count + 1);
+      setFocused(false);
     }
   }
 
   return (
     <View className="px-4 pb-2 pt-1">
       {streaming ? <ComposingPill /> : null}
-      <View className="flex-row items-end gap-2 rounded-xl border border-line bg-surface p-2">
+      <View
+        className={`flex-row items-end gap-2 rounded-xl border bg-surface p-2 ${highlighted ? 'border-accent' : 'border-line'}`}
+        style={highlighted ? FOCUS_GLOW : undefined}
+      >
         <View className="flex-1">
           <TextInput
+            key={sentCount}
             variant="bare"
             value={draft}
             onChangeText={setDraft}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder={MESSAGE_LABEL}
             accessibilityLabel={MESSAGE_LABEL}
             multiline

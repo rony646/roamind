@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
+import { CODE_COLORS, COLORS } from './src/theme/colors.js';
 import { MOTION_DURATION_MS, MOTION_EASE_OUT } from './src/theme/motion.js';
+import { FONT_SIZE, LINE_HEIGHT } from './src/theme/typography.js';
 
 const require = createRequire(import.meta.url);
 
@@ -11,20 +13,12 @@ const config = {
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
-      colors: {
-        background: '#0C0D0F',
-        surface: '#16171A',
-        text: '#F4F4F2',
-        muted: '#9B9B96',
-        line: '#2A2B30',
-        accent: '#3D6E5D',
-        danger: '#93000A',
-      },
+      colors: { ...COLORS, code: CODE_COLORS },
       fontSize: {
-        title: '25px',
-        body: ['16px', '26px'],
-        field: '16px',
-        meta: '13px',
+        title: `${FONT_SIZE.title}px`,
+        body: [`${FONT_SIZE.body}px`, `${LINE_HEIGHT.body}px`],
+        field: `${FONT_SIZE.body}px`,
+        meta: `${FONT_SIZE.meta}px`,
       },
       transitionDuration: {
         theme: `${MOTION_DURATION_MS}ms`,
