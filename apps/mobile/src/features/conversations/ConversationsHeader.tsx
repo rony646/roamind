@@ -22,8 +22,8 @@ export function ConversationsHeader({
       </View>
       <View className="flex-row items-center">
         <IconButton icon="square-edit-outline" label={NEW_CHAT_LABEL} onPress={onNewChat} />
-        <IconButton icon="logout" label={SIGN_OUT_LABEL} variant="danger" onPress={onSignOut} />
         <IconButton icon="cog" label={SETTINGS_LABEL} onPress={onSettings} />
+        <IconButton icon="logout" label={SIGN_OUT_LABEL} variant="danger" onPress={onSignOut} />
       </View>
     </View>
   );
