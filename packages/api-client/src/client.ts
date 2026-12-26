@@ -41,6 +41,8 @@ import {
   regeneratePath,
   REQUEST_FAILED_MESSAGE,
   SSE_MEDIA_TYPE,
+  HEALTH_PATH,
+  HEALTH_TIMEOUT_MS,
 } from './constants.js';
 import { ApiError } from './errors.js';
 import { readServerSentEvents } from './sse.js';
@@ -61,6 +63,7 @@ export type ClientOptions = {
 };
 
 export type ApiClient = {
+  health(): Promise<void>;
   login(body: LoginBody): Promise<AuthTokens>;
   register(body: RegisterBody): Promise<AuthTokens>;
   hasSession(): Promise<boolean>;
@@ -85,6 +88,7 @@ export function createClient(options: ClientOptions): ApiClient {
   let refreshInFlight: Promise<void> | null = null;
 
   return {
+    health,
     login,
     register,
     hasSession,
@@ -106,6 +110,22 @@ export function createClient(options: ClientOptions): ApiClient {
 
   async function register(body: RegisterBody): Promise<AuthTokens> {
     return requestTokens(REGISTER_PATH, registerBodySchema.parse(body));
+  }
+
+  async function health(): Promise<void> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+    try {
+      const response = await options.fetch(url(HEALTH_PATH), {
+        method: HTTP_GET,
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw await readApiError(response);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function requestTokens(path: string, body: LoginBody | RegisterBody): Promise<AuthTokens> {

@@ -17,6 +17,8 @@ export const LOGOUT_PATH = '/auth/logout';
 export const ME_PATH = '/users/me';
 export const CREATE_CONVERSATION_PATH = '/conversations/create';
 export const CONVERSATIONS_PATH = '/conversations';
+export const HEALTH_PATH = '/health';
+export const HEALTH_TIMEOUT_MS = 10000;
 
 export const SSE_FRAME_SEPARATOR = '\n\n';
 export const SSE_DATA_PREFIX = 'data: ';

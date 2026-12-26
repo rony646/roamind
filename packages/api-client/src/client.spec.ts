@@ -1,7 +1,12 @@
 import type { AuthTokens, StreamEvent } from '@roamind/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient, type TokenStore } from './client.js';
-import { HTTP_UNAUTHORIZED, JSON_MEDIA_TYPE, SSE_MEDIA_TYPE } from './constants.js';
+import {
+  HEALTH_TIMEOUT_MS,
+  HTTP_UNAUTHORIZED,
+  JSON_MEDIA_TYPE,
+  SSE_MEDIA_TYPE,
+} from './constants.js';
 import { ApiError } from './errors.js';
 
 const BASE_URL = 'http://api.test';
@@ -9,6 +14,8 @@ const EMAIL = 'ada@example.com';
 const NAME = 'Ada Lovelace';
 const TAKEN_MESSAGE = 'Email is already registered';
 const HTTP_CONFLICT = 409;
+const HTTP_SERVICE_UNAVAILABLE = 503;
+const UNAVAILABLE_MESSAGE = 'Service unavailable';
 const PASSWORD = 'password1';
 const CONTENT = 'Hello';
 const ACCESS_TOKEN = 'access-token';
@@ -146,6 +153,52 @@ async function collect(events: AsyncIterable<StreamEvent>): Promise<StreamEvent[
 }
 
 describe('createClient', () => {
+  describe('health', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('pings the health route without a token', async () => {
+      const store = createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+      const { fetch, requests, methods } = createFetch(() => jsonResponse({ status: 'ok' }));
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+      await expect(client.health()).resolves.toBeUndefined();
+      expect(methods).toEqual([HTTP_GET]);
+      expect(requests).toEqual([{ url: `${BASE_URL}/health`, authorization: null, body: null }]);
+    });
+
+    it('rejects when the server is not healthy', async () => {
+      const { fetch } = createFetch(() =>
+        jsonResponse({ message: UNAVAILABLE_MESSAGE }, HTTP_SERVICE_UNAVAILABLE),
+      );
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: createStore() });
+
+      await expect(client.health()).rejects.toMatchObject({
+        status: HTTP_SERVICE_UNAVAILABLE,
+        message: UNAVAILABLE_MESSAGE,
+      });
+    });
+
+    it('gives up after the timeout', async () => {
+      vi.useFakeTimers();
+      const { fetch, signals } = createFetch(
+        (_request, signal) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener('abort', () => reject(signal.reason));
+          }),
+      );
+      const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: createStore() });
+
+      const ping = client.health();
+      const settled = expect(ping).rejects.toBeDefined();
+      await vi.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS);
+
+      await settled;
+      expect(signals[0]?.aborted).toBe(true);
+    });
+  });
+
   it('stores the tokens returned by login', async () => {
     const store = createStore();
     const { fetch, requests } = createFetch(() =>
