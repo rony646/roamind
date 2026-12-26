@@ -12,6 +12,7 @@ import {
 } from './chatReducer';
 
 export type Chat = {
+  conversationId: string | null;
   messages: ChatMessage[];
   pendingReply: string | null;
   lastReply: string | null;
@@ -95,6 +96,7 @@ export function useChat(conversationId: string | null): Chat {
   }
 
   return {
+    conversationId: state.conversationId,
     messages: state.messages,
     pendingReply: state.pendingReply,
     lastReply: lastReply(state),

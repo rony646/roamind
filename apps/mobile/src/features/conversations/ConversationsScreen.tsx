@@ -11,6 +11,7 @@ import {
   DELETE_CONVERSATION_TITLE,
   DELETE_LABEL,
   NEW_CONVERSATION_ID,
+  SETTINGS_ROUTE,
 } from '../../constants';
 import { useConfirmSignOut } from '../auth/useConfirmSignOut';
 import { ConversationList } from './ConversationList';
@@ -33,6 +34,10 @@ export function ConversationsScreen() {
     open(NEW_CONVERSATION_ID);
   }
 
+  function openSettings(): void {
+    router.push(SETTINGS_ROUTE);
+  }
+
   function confirmDelete(conversationId: string): void {
     Alert.alert(DELETE_CONVERSATION_TITLE, DELETE_CONVERSATION_MESSAGE, [
       { text: CANCEL_LABEL, style: ALERT_CANCEL_STYLE },
@@ -44,7 +49,11 @@ export function ConversationsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ConversationsHeader onNewChat={startNewChat} onSignOut={confirmSignOut} />
+      <ConversationsHeader
+        onNewChat={startNewChat}
+        onSignOut={confirmSignOut}
+        onSettings={openSettings}
+      />
       {error ? <Text className="px-4 pb-2 text-meta text-muted">{error}</Text> : null}
       {empty ? <EmptyConversations onNewChat={startNewChat} /> : null}
       {loaded && !empty ? (

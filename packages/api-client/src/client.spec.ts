@@ -6,6 +6,7 @@ import { ApiError } from './errors.js';
 
 const BASE_URL = 'http://api.test';
 const EMAIL = 'ada@example.com';
+const NAME = 'Ada Lovelace';
 const PASSWORD = 'password1';
 const CONTENT = 'Hello';
 const ACCESS_TOKEN = 'access-token';
@@ -396,7 +397,7 @@ describe('createClient', () => {
 
   describe('prompts', () => {
     const signedIn = () => createStore({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
-    const account = { id: USER_ID, email: EMAIL, defaultSystemPrompt: ACCOUNT_PROMPT };
+    const account = { id: USER_ID, name: NAME, email: EMAIL, defaultSystemPrompt: ACCOUNT_PROMPT };
 
     it('reads the signed-in account with its prompt', async () => {
       const { fetch, requests, methods } = createFetch(() => jsonResponse(account));
