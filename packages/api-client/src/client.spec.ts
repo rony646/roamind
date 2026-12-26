@@ -7,6 +7,8 @@ import { ApiError } from './errors.js';
 const BASE_URL = 'http://api.test';
 const EMAIL = 'ada@example.com';
 const NAME = 'Ada Lovelace';
+const TAKEN_MESSAGE = 'Email is already registered';
+const HTTP_CONFLICT = 409;
 const PASSWORD = 'password1';
 const CONTENT = 'Hello';
 const ACCESS_TOKEN = 'access-token';
@@ -163,6 +165,37 @@ describe('createClient', () => {
         body: { email: EMAIL, password: PASSWORD },
       },
     ]);
+  });
+
+  it('registers and stores the returned tokens', async () => {
+    const store = createStore();
+    const { fetch, requests } = createFetch(() =>
+      jsonResponse({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN }),
+    );
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(
+      client.register({ name: NAME, email: EMAIL, password: PASSWORD }),
+    ).resolves.toEqual({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    expect(store.tokens).toEqual({ accessToken: ACCESS_TOKEN, refreshToken: REFRESH_TOKEN });
+    expect(requests).toEqual([
+      {
+        url: `${BASE_URL}/auth/register`,
+        authorization: null,
+        body: { name: NAME, email: EMAIL, password: PASSWORD },
+      },
+    ]);
+  });
+
+  it('keeps the store empty when register is refused', async () => {
+    const store = createStore();
+    const { fetch } = createFetch(() => jsonResponse({ message: TAKEN_MESSAGE }, HTTP_CONFLICT));
+    const client = createClient({ baseUrl: BASE_URL, fetch, tokenStore: store });
+
+    await expect(
+      client.register({ name: NAME, email: EMAIL, password: PASSWORD }),
+    ).rejects.toMatchObject({ status: HTTP_CONFLICT, message: TAKEN_MESSAGE });
+    expect(store.tokens).toBeNull();
   });
 
   it('has a session only while a refresh token is stored', async () => {

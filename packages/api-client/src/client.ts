@@ -8,11 +8,13 @@ import {
   loginBodySchema,
   messageBodySchema,
   refreshTokenBodySchema,
+  registerBodySchema,
   type Account,
   type AuthTokens,
   type ConversationDetail,
   type ConversationListItem,
   type LoginBody,
+  type RegisterBody,
   type StreamEvent,
 } from '@roamind/shared';
 import {
@@ -35,6 +37,7 @@ import {
   messagesPath,
   MISSING_REFRESH_TOKEN_MESSAGE,
   REFRESH_PATH,
+  REGISTER_PATH,
   regeneratePath,
   REQUEST_FAILED_MESSAGE,
   SSE_MEDIA_TYPE,
@@ -59,6 +62,7 @@ export type ClientOptions = {
 
 export type ApiClient = {
   login(body: LoginBody): Promise<AuthTokens>;
+  register(body: RegisterBody): Promise<AuthTokens>;
   hasSession(): Promise<boolean>;
   logout(): Promise<void>;
   createConversation(content: string, signal?: AbortSignal): AsyncIterable<StreamEvent>;
@@ -82,6 +86,7 @@ export function createClient(options: ClientOptions): ApiClient {
 
   return {
     login,
+    register,
     hasSession,
     logout,
     createConversation,
@@ -96,10 +101,18 @@ export function createClient(options: ClientOptions): ApiClient {
   };
 
   async function login(body: LoginBody): Promise<AuthTokens> {
-    const response = await options.fetch(url(LOGIN_PATH), {
+    return requestTokens(LOGIN_PATH, loginBodySchema.parse(body));
+  }
+
+  async function register(body: RegisterBody): Promise<AuthTokens> {
+    return requestTokens(REGISTER_PATH, registerBodySchema.parse(body));
+  }
+
+  async function requestTokens(path: string, body: LoginBody | RegisterBody): Promise<AuthTokens> {
+    const response = await options.fetch(url(path), {
       method: HTTP_POST,
       headers: requestHeaders(JSON_MEDIA_TYPE, null),
-      body: JSON.stringify(loginBodySchema.parse(body)),
+      body: JSON.stringify(body),
     });
 
     if (!response.ok) {

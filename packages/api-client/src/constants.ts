@@ -11,6 +11,7 @@ export const SSE_MEDIA_TYPE = 'text/event-stream';
 export const BEARER_SCHEME = 'Bearer';
 
 export const LOGIN_PATH = '/auth/login';
+export const REGISTER_PATH = '/auth/register';
 export const REFRESH_PATH = '/auth/refresh';
 export const LOGOUT_PATH = '/auth/logout';
 export const ME_PATH = '/users/me';
