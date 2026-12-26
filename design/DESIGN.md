@@ -15,6 +15,7 @@ The values below are the theme. `apps/mobile/tailwind.config.js` copies them. A 
 | line       | `#2A2B30` | Hairline dividers                                                        |
 | accent     | `#3D6E5D` | Send, the active list row, the streaming indicator, the focused composer |
 | danger     | `#93000A` | Swipe-to-delete and the sign-out button                                  |
+| error      | `#FFB4AB` | Error messages and an over-limit counter                                 |
 
 The accent appears only in those four places. User bubbles, body text, borders, and icons do not use it.
 

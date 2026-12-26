@@ -1,6 +1,7 @@
 import { useRef } from 'react';
-import { Text, View, type TextInputInstance } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 import { Button } from '../../components/ui/Button';
+import { FormError } from '../../components/ui/FormError';
 import { IconField } from '../../components/ui/IconField';
 import { EMAIL_LABEL, LOGGING_IN_LABEL, LOGIN_LABEL } from '../../constants';
 import { PasswordField } from './PasswordField';
@@ -37,11 +38,7 @@ export function LoginForm({ onSignedIn }: LoginFormProps) {
         onChange={form.setPassword}
         onSubmit={form.login}
       />
-      {form.error ? (
-        <Text accessibilityRole="alert" className="text-meta text-muted">
-          {form.error}
-        </Text>
-      ) : null}
+      {form.error ? <FormError message={form.error} /> : null}
       <View className="pt-2">
         <Button
           label={form.submitting ? LOGGING_IN_LABEL : LOGIN_LABEL}

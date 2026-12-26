@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ACCOUNT_SECTION_LABEL, PROMPT_PLACEHOLDER } from '../../constants';
+import { FormError } from '../../components/ui/FormError';
 import { useConfirmSignOut } from '../auth/useConfirmSignOut';
 import { AccountCard } from './AccountCard';
 import { PromptField } from './PromptField';
@@ -42,9 +43,7 @@ export function SettingsScreen({ conversationId }: SettingsScreenProps) {
           {settings.userName && settings.email ? (
             <AccountCard name={settings.userName} email={settings.email} />
           ) : null}
-          {settings.error ? (
-            <Text className="px-1 text-meta text-danger">{settings.error}</Text>
-          ) : null}
+          {settings.error ? <FormError message={settings.error} /> : null}
           {settings.loaded ? (
             <PromptField
               label={copy.label}

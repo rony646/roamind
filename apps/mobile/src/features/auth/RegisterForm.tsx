@@ -1,6 +1,7 @@
 import { useRef } from 'react';
-import { Text, View, type TextInputInstance } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 import { Button } from '../../components/ui/Button';
+import { FormError } from '../../components/ui/FormError';
 import { IconField } from '../../components/ui/IconField';
 import {
   CONFIRM_PASSWORD_LABEL,
@@ -69,11 +70,7 @@ export function RegisterForm({ onSignedIn }: RegisterFormProps) {
         onChange={form.setConfirmation}
         onSubmit={form.register}
       />
-      {form.error ? (
-        <Text accessibilityRole="alert" className="text-meta text-muted">
-          {form.error}
-        </Text>
-      ) : null}
+      {form.error ? <FormError message={form.error} /> : null}
       <View className="pt-2">
         <Button
           label={form.submitting ? REGISTERING_LABEL : REGISTER_LABEL}
