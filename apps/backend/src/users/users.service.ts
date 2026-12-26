@@ -45,6 +45,7 @@ const currentUserColumns = {
 
 const accountColumns = {
   ...currentUserColumns,
+  name: users.name,
   defaultSystemPrompt: users.defaultSystemPrompt,
 };
 

@@ -36,6 +36,7 @@ export const currentUserSchema = z.object({
 });
 
 export const accountSchema = currentUserSchema.extend({
+  name: z.string(),
   defaultSystemPrompt: z.string().nullable(),
 });
 
