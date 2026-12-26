@@ -52,7 +52,7 @@ export function PromptField({
         />
         <Text className="text-meta text-muted">{hint}</Text>
         <View className="flex-row items-center justify-between">
-          <Text className={`text-meta ${tooLong ? 'text-danger' : 'text-muted'}`}>
+          <Text className={`text-meta ${tooLong ? 'text-error' : 'text-muted'}`}>
             {value.trim().length}/{MAX_SYSTEM_PROMPT_LENGTH}
           </Text>
           <Button

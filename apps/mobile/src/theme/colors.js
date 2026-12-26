@@ -6,6 +6,7 @@ export const COLORS = {
   line: '#2A2B30',
   accent: '#3D6E5D',
   danger: '#93000A',
+  error: '#FFB4AB',
 };
 
 export const CODE_COLORS = {

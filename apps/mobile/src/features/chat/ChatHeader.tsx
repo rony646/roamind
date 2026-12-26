@@ -51,13 +51,13 @@ export function ChatHeader({ conversationId }: ChatHeaderProps) {
           label={NEW_CHAT_LABEL}
           onPress={startNewConversation}
         />
+        <IconButton icon="cog" label={SETTINGS_LABEL} onPress={openSettings} />
         <IconButton
           icon="logout"
           label={SIGN_OUT_LABEL}
           variant="danger"
           onPress={confirmSignOut}
         />
-        <IconButton icon="cog" label={SETTINGS_LABEL} onPress={openSettings} />
       </View>
     </View>
   );
