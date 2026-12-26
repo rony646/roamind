@@ -7,12 +7,18 @@ import {
   CHAT_ROUTE,
   NEW_CHAT_LABEL,
   NEW_CONVERSATION_ID,
+  SETTINGS_LABEL,
+  SETTINGS_ROUTE,
   SIGN_OUT_LABEL,
   TITLE,
 } from '../../constants';
 import { useConfirmSignOut } from '../auth/useConfirmSignOut';
 
-export function ChatHeader() {
+type ChatHeaderProps = {
+  conversationId: string | null;
+};
+
+export function ChatHeader({ conversationId }: ChatHeaderProps) {
   const router = useRouter();
   const confirmSignOut = useConfirmSignOut(leaveChat);
 
@@ -20,6 +26,12 @@ export function ChatHeader() {
     if (router.canDismiss()) {
       router.dismissAll();
     }
+  }
+
+  function openSettings(): void {
+    router.push(
+      conversationId ? { pathname: SETTINGS_ROUTE, params: { conversationId } } : SETTINGS_ROUTE,
+    );
   }
 
   function startNewConversation(): void {
@@ -45,6 +57,7 @@ export function ChatHeader() {
           variant="danger"
           onPress={confirmSignOut}
         />
+        <IconButton icon="cog" label={SETTINGS_LABEL} onPress={openSettings} />
       </View>
     </View>
   );

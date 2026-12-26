@@ -15,7 +15,7 @@ export function ChatScreen({ conversationId }: ChatScreenProps) {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-        <ChatHeader />
+        <ChatHeader conversationId={chat.conversationId} />
         <MessageList
           messages={chat.messages}
           pendingReply={chat.pendingReply}
