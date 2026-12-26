@@ -1,3 +1,5 @@
+import { MIN_PASSWORD_LENGTH } from '@roamind/shared';
+
 export const ACCESS_TOKEN_KEY = 'roamind.access-token';
 export const REFRESH_TOKEN_KEY = 'roamind.refresh-token';
 
@@ -31,7 +33,9 @@ export const MISSING_API_URL_MESSAGE = 'Set EXPO_PUBLIC_API_URL and restart Expo
 export const UNKNOWN_ERROR_MESSAGE = 'Algo deu errado.';
 export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_BAD_REQUEST = 400;
+export const HTTP_FORBIDDEN = 403;
 export const HTTP_NOT_FOUND = 404;
+export const HTTP_CONFLICT = 409;
 export const HTTP_TOO_MANY_REQUESTS = 429;
 
 export const COPY_LABEL = 'Copiar';
@@ -83,3 +87,16 @@ export const SAVED_LABEL = 'Salvo';
 export const SAVE_FEEDBACK_MS = 2000;
 export const CONVERSATION_NOT_FOUND_MESSAGE = 'Conversa não encontrada.';
 export const PROMPT_TOO_LONG_MESSAGE = 'As instruções estão longas demais.';
+export const NAME_LABEL = 'Nome';
+export const CONFIRM_PASSWORD_LABEL = 'Confirmar senha';
+export const REGISTER_LABEL = 'Criar conta';
+export const REGISTERING_LABEL = 'Criando conta…';
+export const NO_ACCOUNT_PROMPT = 'Não tem conta?';
+export const HAVE_ACCOUNT_PROMPT = 'Já tem conta?';
+export const NAME_REQUIRED_MESSAGE = 'Informe seu nome.';
+export const EMAIL_INVALID_MESSAGE = 'Informe um email válido.';
+export const PASSWORD_TOO_SHORT_MESSAGE = `A senha precisa ter pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+export const PASSWORDS_DIFFERENT_MESSAGE = 'As senhas não são iguais.';
+export const EMAIL_TAKEN_MESSAGE = 'Já existe uma conta com esse email.';
+export const SIGNUP_CLOSED_MESSAGE = 'O cadastro está fechado no momento.';
+export const INVALID_REGISTER_MESSAGE = 'Confira os dados e tente de novo.';

@@ -1,5 +1,5 @@
 import { useState, type Ref } from 'react';
-import type { TextInputInstance } from 'react-native';
+import type { ReturnKeyTypeOptions, TextInputInstance } from 'react-native';
 import { FieldAction } from '../../components/ui/FieldAction';
 import { IconField } from '../../components/ui/IconField';
 import { HIDE_PASSWORD_LABEL, PASSWORD_LABEL, SHOW_PASSWORD_LABEL } from '../../constants';
@@ -9,9 +9,20 @@ type PasswordFieldProps = {
   onChange: (value: string) => void;
   onSubmit: () => void;
   ref?: Ref<TextInputInstance>;
+  label?: string;
+  isNew?: boolean;
+  returnKeyType?: ReturnKeyTypeOptions;
 };
 
-export function PasswordField({ value, onChange, onSubmit, ref }: PasswordFieldProps) {
+export function PasswordField({
+  value,
+  onChange,
+  onSubmit,
+  ref,
+  label = PASSWORD_LABEL,
+  isNew = false,
+  returnKeyType = 'go',
+}: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -21,14 +32,15 @@ export function PasswordField({ value, onChange, onSubmit, ref }: PasswordFieldP
       value={value}
       onChangeText={onChange}
       onSubmitEditing={onSubmit}
-      placeholder={PASSWORD_LABEL}
-      accessibilityLabel={PASSWORD_LABEL}
+      placeholder={label}
+      accessibilityLabel={label}
       autoCapitalize="none"
       autoCorrect={false}
-      autoComplete="current-password"
-      textContentType="password"
+      autoComplete={isNew ? 'new-password' : 'current-password'}
+      textContentType={isNew ? 'newPassword' : 'password'}
       secureTextEntry={!visible}
-      returnKeyType="go"
+      returnKeyType={returnKeyType}
+      submitBehavior={returnKeyType === 'go' ? 'blurAndSubmit' : 'submit'}
       trailing={
         <FieldAction
           icon={visible ? 'eye-off-outline' : 'eye-outline'}
