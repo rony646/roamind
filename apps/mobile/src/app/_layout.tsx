@@ -6,6 +6,12 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../api/client';
 import { MISSING_API_URL_MESSAGE } from '../constants';
 import { SessionProvider } from '../features/auth/SessionProvider';
+import { LaunchSplash } from '../features/splash/LaunchSplash';
+import { holdNativeSplash } from '../features/splash/nativeSplash';
+
+if (apiClient) {
+  holdNativeSplash();
+}
 
 export default function RootLayout() {
   return (
@@ -14,6 +20,7 @@ export default function RootLayout() {
         {apiClient ? (
           <SessionProvider>
             <Stack screenOptions={{ headerShown: false }} />
+            <LaunchSplash />
           </SessionProvider>
         ) : (
           <SafeAreaView className="flex-1 p-4">
