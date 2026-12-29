@@ -1,7 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { COLORS } from './src/theme/colors';
 
-const ANDROID_ICON_BACKGROUND_COLOR = '#E6F4FE';
 const API_URL_ENV = 'EXPO_PUBLIC_API_URL';
 const IOS_BUNDLE_IDENTIFIER = 'com.ronysilva.roamind';
 
@@ -15,11 +14,10 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: IOS_BUNDLE_IDENTIFIER,
-    icon: './assets/expo.icon',
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: ANDROID_ICON_BACKGROUND_COLOR,
+      backgroundColor: COLORS.surface,
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
