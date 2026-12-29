@@ -43,7 +43,7 @@ export function Composer({ streaming, onSend, onStop }: ComposerProps) {
         className={`flex-row items-end gap-2 rounded-xl border bg-surface p-2 ${highlighted ? 'border-accent' : 'border-line'}`}
         style={highlighted ? FOCUS_GLOW : undefined}
       >
-        <View className="flex-1">
+        <View className="min-h-11 flex-1 justify-center">
           <TextInput
             key={sentCount}
             variant="bare"
