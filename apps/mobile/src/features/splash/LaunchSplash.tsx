@@ -4,15 +4,17 @@ import { CHECKING } from '../auth/useSessionState';
 import { easeOut } from '../../theme/easeOut';
 import { MOTION_DURATION_MS } from '../../theme/motion';
 import { SplashLogo } from './SplashLogo';
+import { useMinimumSplash } from './useMinimumSplash';
 import { useReleaseNativeSplash } from './useReleaseNativeSplash';
 
 const exit = FadeOut.duration(MOTION_DURATION_MS).easing(easeOut).reduceMotion(ReduceMotion.System);
 
 export function LaunchSplash() {
   const { status } = useSession();
+  const holding = useMinimumSplash();
   useReleaseNativeSplash();
 
-  if (status !== CHECKING) {
+  if (status !== CHECKING && !holding) {
     return null;
   }
 
