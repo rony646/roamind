@@ -1,4 +1,6 @@
+import type { ComponentProps } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 type LogoSize = 'regular' | 'large';
 
@@ -8,6 +10,8 @@ type LogoClassNames = {
   rightRing: string;
   dot: string;
 };
+
+type RingStyle = ComponentProps<typeof Animated.View>['style'];
 
 const sizeClassNames: Record<LogoSize, LogoClassNames> = {
   regular: {
@@ -26,17 +30,25 @@ const sizeClassNames: Record<LogoSize, LogoClassNames> = {
 
 type LogoProps = {
   size?: LogoSize;
+  leftRingStyle?: RingStyle;
+  rightRingStyle?: RingStyle;
 };
 
-export function Logo({ size = 'regular' }: LogoProps) {
+export function Logo({ size = 'regular', leftRingStyle, rightRingStyle }: LogoProps) {
   const classNames = sizeClassNames[size];
 
   return (
     <View
       className={`items-center justify-center border border-line bg-surface ${classNames.frame}`}
     >
-      <View className={`absolute rounded-full border border-muted ${classNames.leftRing}`} />
-      <View className={`absolute rounded-full border border-text ${classNames.rightRing}`} />
+      <Animated.View
+        className={`absolute rounded-full border border-muted ${classNames.leftRing}`}
+        style={leftRingStyle}
+      />
+      <Animated.View
+        className={`absolute rounded-full border border-text ${classNames.rightRing}`}
+        style={rightRingStyle}
+      />
       <View className={`rounded-full bg-text ${classNames.dot}`} />
     </View>
   );

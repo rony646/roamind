@@ -14,7 +14,7 @@ export type TextInputProps = NativeProps & {
 
 const variantClassNames: Record<TextInputVariant, string> = {
   field: 'text-field rounded-xl border border-line bg-surface px-4 py-3',
-  bare: 'text-body max-h-28 min-h-11 px-3 py-2.5',
+  bare: 'text-field max-h-28 px-3 py-1',
   inline: 'text-field h-11 px-3',
   area: 'text-body min-h-40 max-h-72 rounded-xl border border-line bg-background px-4 py-3',
 };
