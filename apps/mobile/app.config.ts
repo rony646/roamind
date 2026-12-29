@@ -4,6 +4,7 @@ const SPLASH_IMAGE_WIDTH = 76;
 const SPLASH_BACKGROUND_COLOR = '#208AEF';
 const ANDROID_ICON_BACKGROUND_COLOR = '#E6F4FE';
 const API_URL_ENV = 'EXPO_PUBLIC_API_URL';
+const IOS_BUNDLE_IDENTIFIER = 'com.ronysilva.roamind';
 
 const config: ExpoConfig = {
   name: 'Roamind',
@@ -14,6 +15,7 @@ const config: ExpoConfig = {
   scheme: 'roamind',
   userInterfaceStyle: 'automatic',
   ios: {
+    bundleIdentifier: IOS_BUNDLE_IDENTIFIER,
     icon: './assets/expo.icon',
   },
   android: {
