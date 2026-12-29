@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Text } from 'react-native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -6,6 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Logo } from '../../components/ui/Logo';
+import { TITLE } from '../../constants';
 import { easeOut } from '../../theme/easeOut';
 import { MOTION_DURATION_MS } from '../../theme/motion';
 
@@ -35,8 +37,9 @@ export function SplashLogo() {
   }));
 
   return (
-    <Animated.View style={frameStyle}>
+    <Animated.View className="items-center gap-3" style={frameStyle}>
       <Logo size="large" leftRingStyle={leftRingStyle} rightRingStyle={rightRingStyle} />
+      <Text className="text-title font-bold tracking-tight text-text">{TITLE}</Text>
     </Animated.View>
   );
 }
